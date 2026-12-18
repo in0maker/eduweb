@@ -1,0 +1,2153 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Balık Yeme: Vücut Takibi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --font-display: 'Fredoka', sans-serif;
+      --font-body: 'Inter', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #021224;
+      font-family: var(--font-body);
+      color: #f0f9ff;
+    }
+
+    .font-display {
+      font-family: var(--font-display);
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .glass-panel {
+      background: linear-gradient(145deg, rgba(6, 32, 61, 0.78), rgba(3, 18, 38, 0.88));
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(125, 211, 252, 0.22);
+      box-shadow: 0 18px 45px rgba(0, 8, 20, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    .game-btn {
+      font-family: var(--font-display);
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease, filter 0.18s ease;
+      box-shadow: 0 6px 0 rgba(2, 16, 34, 0.75), 0 12px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .game-btn:hover {
+      transform: translateY(-2px) scale(1.02);
+      filter: brightness(1.06);
+    }
+
+    .game-btn:active {
+      transform: translateY(3px) scale(0.98);
+      box-shadow: 0 2px 0 rgba(2, 16, 34, 0.8), 0 4px 10px rgba(0, 0, 0, 0.3);
+    }
+
+    /* Custom range slider styling */
+    input[type="range"].ocean-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(15, 52, 88, 0.85);
+      height: 8px;
+      border-radius: 999px;
+      outline: none;
+      border: 1px solid rgba(125, 211, 252, 0.25);
+    }
+
+    input[type="range"].ocean-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #38bdf8, #2dd4bf);
+      border: 2px solid #e0f2fe;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(56, 189, 248, 0.65);
+    }
+
+    input[type="range"].ocean-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #38bdf8, #2dd4bf);
+      border: 2px solid #e0f2fe;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(56, 189, 248, 0.65);
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(45, 212, 191, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(45, 212, 191, 0); }
+    }
+
+    .live-dot {
+      animation: pulseGlow 2s infinite;
+    }
+  </style>
+</head>
+<body>
+  <!-- Main Fullscreen Underwater Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Hidden video feed used by MediaPipe Pose Landmarker -->
+  <video id="webcamVideo" playsinline autoplay muted class="hidden"></video>
+
+  <!-- Top HUD Bar -->
+  <header id="topHud" class="fixed top-0 left-0 right-0 z-20 p-3 sm:p-4 pointer-events-none">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+      <!-- Left Stats: Score, High Score, Growth Level, Lives -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3 pointer-events-auto">
+        <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+          <span class="text-xl" aria-hidden="true">🐟</span>
+          <div>
+            <div class="text-[11px] uppercase tracking-wider text-sky-300/80 font-semibold">Skor</div>
+            <div id="hudScore" class="font-display text-lg sm:text-xl font-bold text-white leading-tight">0</div>
+          </div>
+        </div>
+
+        <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+          <span class="text-xl" aria-hidden="true">🏆</span>
+          <div>
+            <div class="text-[11px] uppercase tracking-wider text-amber-300/85 font-semibold">Rekor</div>
+            <div id="hudHighScore" class="font-display text-lg sm:text-xl font-bold text-amber-200 leading-tight">0</div>
+          </div>
+        </div>
+
+        <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+          <span class="text-xl" aria-hidden="true">📈</span>
+          <div>
+            <div class="text-[11px] uppercase tracking-wider text-teal-300/85 font-semibold">Boyut / Seviye</div>
+            <div id="hudLevel" class="font-display text-sm sm:text-base font-bold text-teal-200 leading-tight">Sv. 1 • 1.0x</div>
+          </div>
+        </div>
+
+        <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-1.5" aria-label="Canlar">
+          <span class="text-xs uppercase tracking-wider text-rose-300/85 font-semibold mr-1 hidden md:inline">Can:</span>
+          <div id="hudLives" class="flex items-center gap-1 text-lg sm:text-xl">
+            <span>❤️</span><span>❤️</span><span>❤️</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Controls: Control Mode Badge, Camera Toggle, Preview Toggle, Sound, Pause -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <div id="controlModeBadge" class="glass-panel rounded-2xl px-3 py-2 flex items-center gap-2 text-xs sm:text-sm font-medium">
+          <span id="modeIndicatorDot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+          <span id="modeIndicatorText" class="text-sky-100">Fare / Klavye</span>
+        </div>
+
+        <button id="toggleCamHudBtn" type="button" title="Kamera ve Vücut Takibi Paneli"
+          class="glass-panel game-btn rounded-2xl px-3 py-2 text-xs sm:text-sm font-semibold text-sky-100 flex items-center gap-1.5 cursor-pointer">
+          <span>📷</span>
+          <span class="hidden sm:inline">Vücut Takibi</span>
+        </button>
+
+        <button id="soundToggleBtn" type="button" title="Ses Efektleri"
+          class="glass-panel game-btn rounded-2xl p-2.5 text-sm text-sky-100 cursor-pointer" aria-label="Sesi Aç veya Kapat">
+          <span id="soundIcon">🔊</span>
+        </button>
+
+        <button id="pauseBtn" type="button" title="Duraklat / Devam"
+          class="glass-panel game-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold text-sky-100 flex items-center gap-1.5 cursor-pointer">
+          <span id="pauseIcon">⏸️</span>
+          <span id="pauseLabel" class="hidden sm:inline">Duraklat</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Active Power-up Status Pills -->
+    <div id="powerupBar" class="max-w-7xl mx-auto mt-2 flex flex-wrap gap-2"></div>
+  </header>
+
+  <!-- Floating Body Tracking / Camera Preview Card -->
+  <aside id="trackingDrawer" class="fixed bottom-4 right-4 z-20 w-72 sm:w-80 glass-panel rounded-3xl p-3.5 transition-all duration-300">
+    <div class="flex items-center justify-between mb-2">
+      <div class="flex items-center gap-2">
+        <span class="text-base">🕺</span>
+        <h2 class="font-display text-sm font-semibold text-sky-100">Vücut Takibi &amp; Kamera</h2>
+      </div>
+      <button id="hideTrackingBtn" type="button" class="text-xs text-sky-300/80 hover:text-white px-2 py-0.5 rounded-lg hover:bg-white/10 cursor-pointer">
+        Gizle
+      </button>
+    </div>
+
+    <!-- Live Pose Skeleton Canvas -->
+    <div class="relative w-full aspect-video rounded-2xl overflow-hidden bg-slate-950/90 border border-sky-400/25 mb-2.5">
+      <canvas id="posePreviewCanvas" class="w-full h-full block"></canvas>
+      <div id="poseOverlayPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center p-3 text-center bg-slate-950/75">
+        <span class="text-2xl mb-1">🎥</span>
+        <p id="poseStatusText" class="text-xs text-sky-200/90 leading-snug">
+          Kamera kapalı. Vücut hareketiyle yüzmek için kamerayı başlat veya fare/klavye kullan.
+        </p>
+      </div>
+      <div id="trackingLivePill" class="hidden absolute top-2 left-2 px-2 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400/50 text-[10px] font-semibold text-emerald-200 flex items-center gap-1.5">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 live-dot"></span>
+        <span>İSKELET AKTİF</span>
+      </div>
+    </div>
+
+    <!-- Camera & Input Mode Controls -->
+    <div class="flex items-center gap-2 mb-2.5">
+      <button id="startCamBtn" type="button"
+        class="game-btn flex-1 rounded-xl py-2 px-3 text-xs font-semibold text-slate-950 bg-gradient-to-r from-teal-300 via-cyan-300 to-sky-400 cursor-pointer">
+        Kamerayı Başlat
+      </button>
+      <button id="stopCamBtn" type="button"
+        class="game-btn rounded-xl py-2 px-3 text-xs font-semibold text-sky-100 bg-slate-800/90 border border-sky-400/25 cursor-pointer hidden">
+        Kapat
+      </button>
+      <button id="recenterBodyBtn" type="button" title="Vücut Merkezini Kalibre Et"
+        class="game-btn rounded-xl py-2 px-2.5 text-xs font-semibold text-amber-200 bg-amber-500/15 border border-amber-300/30 cursor-pointer">
+        🎯 Merkez
+      </button>
+    </div>
+
+    <!-- Sensitivity & Smoothing Sliders -->
+    <div class="space-y-2 text-xs">
+      <div>
+        <div class="flex justify-between text-sky-200/85 mb-1">
+          <span>Hareket Hassasiyeti</span>
+          <span id="sensitivityVal" class="font-semibold text-cyan-300">1.4x</span>
+        </div>
+        <input id="sensitivitySlider" type="range" min="0.7" max="2.6" step="0.1" value="1.4" class="w-full ocean-slider cursor-pointer" />
+      </div>
+      <div>
+        <div class="flex justify-between text-sky-200/85 mb-1">
+          <span>Yumuşatma (Akıcılık)</span>
+          <span id="smoothingVal" class="font-semibold text-teal-300">Orta</span>
+        </div>
+        <input id="smoothingSlider" type="range" min="0.05" max="0.45" step="0.02" value="0.18" class="w-full ocean-slider cursor-pointer" />
+      </div>
+    </div>
+
+    <p class="mt-2.5 text-[11px] text-sky-300/75 leading-relaxed">
+      💡 Üst gövdeni veya omuzlarını sağa/sola/yukarı/aşağı hareket ettir. Alternatif: <strong>WASD / Yön Tuşları</strong> veya <strong>Fare</strong>.
+    </p>
+  </aside>
+
+  <!-- Notification Toast Banner (replaces alert/confirm) -->
+  <div id="toastBanner" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-opacity duration-300 max-w-md w-[90%]">
+    <div id="toastContent" class="glass-panel rounded-2xl px-4 py-2.5 text-center text-xs sm:text-sm font-medium text-sky-100 border border-cyan-300/35"></div>
+  </div>
+
+  <!-- Start Screen Modal -->
+  <section id="startScreen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+    <div class="glass-panel max-w-xl w-full rounded-3xl p-6 sm:p-8 text-center relative overflow-hidden">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-cyan-400/15 border border-cyan-300/30 text-cyan-200 text-xs font-semibold mb-3">
+        <span>🌊</span>
+        <span>Tek Oyunculu Okyanus Macerası</span>
+      </div>
+
+      <h1 class="font-display text-3xl sm:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-200 via-teal-200 to-amber-200 mb-2">
+        Balık Yeme: Vücut Takibi
+      </h1>
+      <p class="text-sm sm:text-base text-sky-200/85 max-w-lg mx-auto mb-6">
+        Vücut hareketlerinle <strong>Balığım</strong> karakterini yönlendir, küçük balıkları yiyerek büyü ve dev avcılardan kaç!
+      </p>
+
+      <!-- How to Play Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left mb-6">
+        <div class="rounded-2xl bg-sky-950/60 border border-sky-400/20 p-3.5">
+          <div class="text-xl mb-1">🕺</div>
+          <div class="font-display text-sm font-semibold text-cyan-200 mb-0.5">Vücutla Kontrol</div>
+          <p class="text-xs text-sky-200/75">Kamerayla omuz/gövde hareketini algıla veya fare / yön tuşlarıyla oyna.</p>
+        </div>
+        <div class="rounded-2xl bg-sky-950/60 border border-sky-400/20 p-3.5">
+          <div class="text-xl mb-1">🐠</div>
+          <div class="font-display text-sm font-semibold text-teal-200 mb-0.5">Ye ve Büyü</div>
+          <p class="text-xs text-sky-200/75">Kendinden küçük balıkları kapıp puan kazan ve boyutunu artır.</p>
+        </div>
+        <div class="rounded-2xl bg-sky-950/60 border border-sky-400/20 p-3.5">
+          <div class="text-xl mb-1">🦈</div>
+          <div class="font-display text-sm font-semibold text-rose-200 mb-0.5">Büyük Balıklara Dikkat</div>
+          <p class="text-xs text-sky-200/75">Senden büyük balıklara çarpma! Güç balonlarını toplayarak avantaj sağla.</p>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+        <button id="startPlayBtn" type="button"
+          class="game-btn w-full sm:w-auto rounded-2xl px-7 py-3.5 text-base sm:text-lg font-bold text-slate-950 bg-gradient-to-r from-teal-300 via-cyan-300 to-sky-400 cursor-pointer">
+          🐠 Oyuna Başla
+        </button>
+        <button id="startWithCamBtn" type="button"
+          class="game-btn w-full sm:w-auto rounded-2xl px-6 py-3.5 text-sm sm:text-base font-bold text-white bg-gradient-to-r from-indigo-600/90 to-cyan-700/90 border border-cyan-300/35 cursor-pointer">
+          📷 Kamera ile Başla
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pause Modal -->
+  <section id="pauseScreen" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="glass-panel max-w-md w-full rounded-3xl p-6 sm:p-7 text-center">
+      <div class="text-4xl mb-2">⏸️</div>
+      <h2 class="font-display text-2xl sm:text-3xl font-bold text-white mb-2">Oyun Duraklatıldı</h2>
+      <p class="text-sm text-sky-200/80 mb-6">
+        Nefeslenmeye hazır mısın? İstediğin zaman yüzmeye devam edebilir veya oyunu sıfırlayabilirsin.
+      </p>
+      <div class="flex flex-col sm:flex-row gap-3 justify-center">
+        <button id="resumeGameBtn" type="button"
+          class="game-btn rounded-2xl px-6 py-3 text-sm sm:text-base font-bold text-slate-950 bg-gradient-to-r from-teal-300 to-cyan-400 cursor-pointer">
+          ▶️ Devam Et
+        </button>
+        <button id="restartFromPauseBtn" type="button"
+          class="game-btn rounded-2xl px-5 py-3 text-sm sm:text-base font-bold text-sky-100 bg-slate-800/90 border border-sky-400/30 cursor-pointer">
+          🔄 Yeniden Başla
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Game Over Modal -->
+  <section id="gameOverScreen" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+    <div class="glass-panel max-w-md w-full rounded-3xl p-6 sm:p-8 text-center">
+      <div class="text-4xl mb-2" id="gameOverEmoji">🫧</div>
+      <h2 class="font-display text-3xl sm:text-4xl font-bold text-white mb-1">Oyun Bitti!</h2>
+      <p id="gameOverReason" class="text-xs sm:text-sm text-rose-200/90 mb-5">
+        Okyanustaki büyük avcılar bu sefer üstün geldi.
+      </p>
+
+      <div class="grid grid-cols-3 gap-2.5 mb-6">
+        <div class="rounded-2xl bg-sky-950/70 border border-sky-400/20 p-3">
+          <div class="text-[11px] text-sky-300/75 uppercase">Skor</div>
+          <div id="finalScore" class="font-display text-xl sm:text-2xl font-bold text-white">0</div>
+        </div>
+        <div class="rounded-2xl bg-amber-950/40 border border-amber-300/25 p-3">
+          <div class="text-[11px] text-amber-300/80 uppercase">En Yüksek</div>
+          <div id="finalHighScore" class="font-display text-xl sm:text-2xl font-bold text-amber-200">0</div>
+        </div>
+        <div class="rounded-2xl bg-teal-950/50 border border-teal-300/25 p-3">
+          <div class="text-[11px] text-teal-300/80 uppercase">Ulaşılan Boy</div>
+          <div id="finalSize" class="font-display text-xl sm:text-2xl font-bold text-teal-200">1.0x</div>
+        </div>
+      </div>
+
+      <div id="newRecordBadge" class="hidden mb-4 px-3 py-1.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-xs font-bold">
+        🎉 Yeni Yüksek Skor Rekoru!
+      </div>
+
+      <button id="playAgainBtn" type="button"
+        class="game-btn w-full rounded-2xl px-7 py-3.5 text-base sm:text-lg font-bold text-slate-950 bg-gradient-to-r from-amber-300 via-yellow-300 to-orange-400 cursor-pointer">
+        🔄 Tekrar Oyna
+      </button>
+    </div>
+  </section>
+
+  <!-- Main Game & MediaPipe Pose Landmarker Script -->
+  <script type="module">
+    import { PoseLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm';
+
+    // =========================================================================
+    // 1. CONFIGURATION & CONSTANTS
+    // =========================================================================
+    const STORAGE_KEY_HIGH_SCORE = 'balik_yeme_vucut_takibi_highscore_v1';
+    const MAX_LIVES = 3;
+    const INVULNERABILITY_DURATION = 1.65; // seconds
+
+    const GROWTH_STAGES = [
+      { level: 1, minScale: 1.0, name: 'Yavru Balık' },
+      { level: 2, minScale: 1.28, name: 'Genç Yüzücü' },
+      { level: 3, minScale: 1.62, name: 'Resif Avcısı' },
+      { level: 4, minScale: 2.02, name: 'Derinlik Efendisi' },
+      { level: 5, minScale: 2.48, name: 'Okyanus Kralı' },
+    ];
+
+    const FISH_PALETTES = [
+      { body: '#38bdf8', belly: '#bae6fd', fin: '#0284c7', stripe: '#facc15' },
+      { body: '#fb923c', belly: '#fed7aa', fin: '#ea580c', stripe: '#ffffff' },
+      { body: '#4ade80', belly: '#bbf7d0', fin: '#16a34a', stripe: '#fef08a' },
+      { body: '#f472b6', belly: '#fbcfe8', fin: '#db2777', stripe: '#fde047' },
+      { body: '#a78bfa', belly: '#ddd6fe', fin: '#7c3aed', stripe: '#67e8f9' },
+      { body: '#f87171', belly: '#fecaca', fin: '#dc2626', stripe: '#fef08a' },
+    ];
+
+    // =========================================================================
+    // 2. SOUND EFFECTS ENGINE (Web Audio API - Zero External Audio Files)
+    // =========================================================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+      }
+
+      ensureContext() {
+        if (!this.enabled) return null;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      }
+
+      playEat(combo = 1) {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const baseFreq = Math.min(920, 420 + combo * 35);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.48, now + 0.11);
+
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.13);
+      }
+
+      playGrow() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const notes = [440, 554.37, 659.25, 880];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.055);
+          gain.gain.setValueAtTime(0.11, now + idx * 0.055);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.055 + 0.14);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.055);
+          osc.stop(now + idx * 0.055 + 0.15);
+        });
+      }
+
+      playPowerup() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(360, now);
+        osc.frequency.exponentialRampToValueAtTime(1080, now + 0.24);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.26);
+      }
+
+      playHurt() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(85, now + 0.28);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.31);
+      }
+
+      playGameOver() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const notes = [392, 349.23, 311.13, 261.63];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.13);
+          gain.gain.setValueAtTime(0.12, now + idx * 0.13);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.13 + 0.22);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.13);
+          osc.stop(now + idx * 0.13 + 0.24);
+        });
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    // =========================================================================
+    // 3. DOM REFERENCES & TOAST HELPER
+    // =========================================================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const videoEl = document.getElementById('webcamVideo');
+    const poseCanvas = document.getElementById('posePreviewCanvas');
+    const poseCtx = poseCanvas.getContext('2d');
+
+    const ui = {
+      hudScore: document.getElementById('hudScore'),
+      hudHighScore: document.getElementById('hudHighScore'),
+      hudLevel: document.getElementById('hudLevel'),
+      hudLives: document.getElementById('hudLives'),
+      powerupBar: document.getElementById('powerupBar'),
+      controlModeBadge: document.getElementById('controlModeBadge'),
+      modeIndicatorDot: document.getElementById('modeIndicatorDot'),
+      modeIndicatorText: document.getElementById('modeIndicatorText'),
+      toggleCamHudBtn: document.getElementById('toggleCamHudBtn'),
+      hideTrackingBtn: document.getElementById('hideTrackingBtn'),
+      trackingDrawer: document.getElementById('trackingDrawer'),
+      poseOverlayPlaceholder: document.getElementById('poseOverlayPlaceholder'),
+      poseStatusText: document.getElementById('poseStatusText'),
+      trackingLivePill: document.getElementById('trackingLivePill'),
+      startCamBtn: document.getElementById('startCamBtn'),
+      stopCamBtn: document.getElementById('stopCamBtn'),
+      recenterBodyBtn: document.getElementById('recenterBodyBtn'),
+      sensitivitySlider: document.getElementById('sensitivitySlider'),
+      sensitivityVal: document.getElementById('sensitivityVal'),
+      smoothingSlider: document.getElementById('smoothingSlider'),
+      smoothingVal: document.getElementById('smoothingVal'),
+      soundToggleBtn: document.getElementById('soundToggleBtn'),
+      soundIcon: document.getElementById('soundIcon'),
+      pauseBtn: document.getElementById('pauseBtn'),
+      pauseIcon: document.getElementById('pauseIcon'),
+      pauseLabel: document.getElementById('pauseLabel'),
+      startScreen: document.getElementById('startScreen'),
+      pauseScreen: document.getElementById('pauseScreen'),
+      gameOverScreen: document.getElementById('gameOverScreen'),
+      startPlayBtn: document.getElementById('startPlayBtn'),
+      startWithCamBtn: document.getElementById('startWithCamBtn'),
+      resumeGameBtn: document.getElementById('resumeGameBtn'),
+      restartFromPauseBtn: document.getElementById('restartFromPauseBtn'),
+      playAgainBtn: document.getElementById('playAgainBtn'),
+      finalScore: document.getElementById('finalScore'),
+      finalHighScore: document.getElementById('finalHighScore'),
+      finalSize: document.getElementById('finalSize'),
+      gameOverReason: document.getElementById('gameOverReason'),
+      newRecordBadge: document.getElementById('newRecordBadge'),
+      toastBanner: document.getElementById('toastBanner'),
+      toastContent: document.getElementById('toastContent'),
+    };
+
+    let toastTimeout = null;
+    function showToast(message, duration = 3200) {
+      ui.toastContent.textContent = message;
+      ui.toastBanner.classList.remove('opacity-0');
+      ui.toastBanner.classList.add('opacity-100');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        ui.toastBanner.classList.remove('opacity-100');
+        ui.toastBanner.classList.add('opacity-0');
+      }, duration);
+    }
+
+    // =========================================================================
+    // 4. GAME STATE & WORLD ENTITIES
+    // =========================================================================
+    let highScore = 0;
+    try {
+      highScore = parseInt(localStorage.getItem(STORAGE_KEY_HIGH_SCORE) || '0', 10) || 0;
+    } catch (_) {
+      highScore = 0;
+    }
+
+    const state = {
+      status: 'START', // 'START' | 'PLAYING' | 'PAUSED' | 'GAMEOVER'
+      width: window.innerWidth,
+      height: window.innerHeight,
+      time: 0,
+      score: 0,
+      eatenCount: 0,
+      combo: 0,
+      comboTimer: 0,
+      lives: MAX_LIVES,
+      invulnTimer: 0,
+      screenShake: 0,
+      isNewRecord: false,
+      gameOverReason: 'Okyanustaki büyük avcılar bu sefer üstün geldi.',
+      // Control & Body Tracking settings
+      inputSource: 'AUTO', // 'BODY' | 'POINTER' | 'KEYBOARD'
+      bodyTrackingActive: false,
+      bodyDetected: false,
+      sensitivity: 1.4,
+      smoothing: 0.18,
+      bodyAnchor: null, // { x, y } normalized 0..1 in mirrored space
+      filteredTargetNorm: { x: 0.5, y: 0.5 },
+      pointerTargetNorm: { x: 0.5, y: 0.5 },
+      pointerActive: false,
+      keys: {
+        up: false,
+        down: false,
+        left: false,
+        right: false,
+      },
+      // Active power-ups
+      powerups: {
+        speedTimer: 0,
+        magnetTimer: 0,
+        shieldTimer: 0,
+      },
+    };
+
+    const player = {
+      x: state.width * 0.5,
+      y: state.height * 0.5,
+      vx: 0,
+      vy: 0,
+      angle: 0,
+      facing: 1, // 1 = right, -1 = left
+      baseRadius: 24,
+      scale: 1.0,
+      targetScale: 1.0,
+      level: 1,
+      tailPhase: 0,
+      biteAnim: 0,
+    };
+
+    let otherFish = [];
+    let powerupItems = [];
+    let particles = [];
+    let floatingTexts = [];
+    let bubbles = [];
+    let seaweeds = [];
+    let powerupSpawnTimer = 7.5;
+
+    function getPlayerRadius() {
+      return player.baseRadius * player.scale;
+    }
+
+    function updateGrowthStage() {
+      let currentStage = GROWTH_STAGES[0];
+      for (const stage of GROWTH_STAGES) {
+        if (player.targetScale >= stage.minScale) {
+          currentStage = stage;
+        }
+      }
+      const prevLevel = player.level;
+      player.level = currentStage.level;
+      if (player.level > prevLevel && state.status === 'PLAYING') {
+        sound.playGrow();
+        spawnFloatingText(player.x, player.y - getPlayerRadius() - 14, `Büyüdün! Sv.${player.level} (${currentStage.name})`, '#5eead4');
+        spawnBurst(player.x, player.y, '#5eead4', 22);
+      }
+      updateHud();
+    }
+
+    // =========================================================================
+    // 5. BACKGROUND SCENERY (CORALS, SEAWEED, BUBBLES, CAUSTICS)
+    // =========================================================================
+    function initScenery() {
+      bubbles = [];
+      const bubbleCount = Math.min(42, Math.max(18, Math.floor((state.width * state.height) / 38000)));
+      for (let i = 0; i < bubbleCount; i++) {
+        bubbles.push({
+          x: Math.random() * state.width,
+          y: Math.random() * state.height,
+          r: 2 + Math.random() * 6.5,
+          speed: 22 + Math.random() * 48,
+          wobblePhase: Math.random() * Math.PI * 2,
+          wobbleAmp: 8 + Math.random() * 18,
+          alpha: 0.14 + Math.random() * 0.32,
+        });
+      }
+
+      seaweeds = [];
+      const count = Math.max(8, Math.floor(state.width / 130));
+      for (let i = 0; i < count; i++) {
+        const baseX = (i + 0.5) * (state.width / count) + (Math.random() - 0.5) * 45;
+        seaweeds.push({
+          x: baseX,
+          segments: 5 + Math.floor(Math.random() * 4),
+          segHeight: 16 + Math.random() * 14,
+          baseWidth: 9 + Math.random() * 7,
+          phase: Math.random() * Math.PI * 2,
+          speed: 1.2 + Math.random() * 1.1,
+          color: i % 2 === 0 ? '#0d9488' : '#15803d',
+          highlight: i % 2 === 0 ? '#2dd4bf' : '#4ade80',
+        });
+      }
+    }
+
+    function drawUnderwaterBackground() {
+      // Deep ocean gradient
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, state.height);
+      bgGrad.addColorStop(0, '#073b66');
+      bgGrad.addColorStop(0.45, '#052547');
+      bgGrad.addColorStop(1, '#021024');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, state.width, state.height);
+
+      // Animated sunbeams / light shafts from surface
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const rayCount = 5;
+      for (let i = 0; i < rayCount; i++) {
+        const baseX = ((i + 0.5) / rayCount) * state.width + Math.sin(state.time * 0.35 + i * 1.7) * 55;
+        const topWidth = 45 + (i % 3) * 28;
+        const bottomWidth = topWidth * 2.8;
+        const rayGrad = ctx.createLinearGradient(baseX, 0, baseX + 70, state.height * 0.85);
+        rayGrad.addColorStop(0, 'rgba(125, 211, 252, 0.11)');
+        rayGrad.addColorStop(0.6, 'rgba(56, 189, 248, 0.04)');
+        rayGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+
+        ctx.fillStyle = rayGrad;
+        ctx.beginPath();
+        ctx.moveTo(baseX - topWidth * 0.5, 0);
+        ctx.lineTo(baseX + topWidth * 0.5, 0);
+        ctx.lineTo(baseX + bottomWidth * 0.5 + 80, state.height * 0.88);
+        ctx.lineTo(baseX - bottomWidth * 0.5 + 80, state.height * 0.88);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Subtle caustic light rings
+      ctx.save();
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.05)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 6; i++) {
+        const cx = ((i + 0.5) / 6) * state.width + Math.cos(state.time * 0.5 + i) * 35;
+        const cy = state.height * (0.22 + (i % 3) * 0.18) + Math.sin(state.time * 0.7 + i * 2) * 20;
+        const r = 40 + (i % 3) * 24 + Math.sin(state.time * 1.4 + i) * 8;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, r * 1.4, r * 0.65, Math.sin(state.time * 0.3 + i) * 0.25, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Rising bubbles
+      for (const b of bubbles) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(224, 242, 254, ${b.alpha + 0.15})`;
+        ctx.fillStyle = `rgba(125, 211, 252, ${b.alpha * 0.65})`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Highlight glint
+        ctx.fillStyle = `rgba(255, 255, 255, ${b.alpha * 1.4})`;
+        ctx.beginPath();
+        ctx.arc(b.x - b.r * 0.32, b.y - b.r * 0.32, b.r * 0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Swaying seaweed along ocean floor
+      for (const sw of seaweeds) {
+        ctx.save();
+        let prevX = sw.x;
+        let prevY = state.height;
+        for (let s = 1; s <= sw.segments; s++) {
+          const ratio = s / sw.segments;
+          const sway = Math.sin(state.time * sw.speed + sw.phase + s * 0.65) * (s * 4.2);
+          const nextX = sw.x + sway;
+          const nextY = state.height - s * sw.segHeight;
+          const w = sw.baseWidth * (1 - ratio * 0.68);
+
+          ctx.strokeStyle = s % 2 === 0 ? sw.highlight : sw.color;
+          ctx.lineWidth = w;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(prevX, prevY);
+          ctx.lineTo(nextX, nextY);
+          ctx.stroke();
+
+          prevX = nextX;
+          prevY = nextY;
+        }
+        ctx.restore();
+      }
+
+      // Sandy seabed ridge
+      const floorGrad = ctx.createLinearGradient(0, state.height - 46, 0, state.height);
+      floorGrad.addColorStop(0, 'rgba(194, 158, 102, 0.25)');
+      floorGrad.addColorStop(1, 'rgba(120, 88, 52, 0.78)');
+      ctx.fillStyle = floorGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, state.height);
+      for (let x = 0; x <= state.width + 40; x += 40) {
+        const duneY = state.height - 16 - Math.sin(x * 0.012 + 0.8) * 8;
+        ctx.lineTo(x, duneY);
+      }
+      ctx.lineTo(state.width, state.height);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function updateScenery(dt) {
+      for (const b of bubbles) {
+        b.y -= b.speed * dt;
+        b.wobblePhase += dt * 2.6;
+        b.x += Math.cos(b.wobblePhase) * b.wobbleAmp * dt;
+        if (b.y < -b.r * 2) {
+          b.y = state.height + b.r * 2;
+          b.x = Math.random() * state.width;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 6. PROCEDURAL FISH & POWER-UP DRAWING
+    // =========================================================================
+    function drawFishEntity(opts) {
+      const {
+        x,
+        y,
+        radius,
+        angle,
+        facing,
+        tailPhase,
+        palette,
+        isPlayer = false,
+        isPredator = false,
+        biteAnim = 0,
+        hasShield = false,
+        hasMagnet = false,
+        hasSpeed = false,
+      } = opts;
+
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Speed trail aura
+      if (hasSpeed) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 1.38, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Magnet field aura
+      if (hasMagnet) {
+        ctx.save();
+        const pulse = 1 + Math.sin(state.time * 8) * 0.08;
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+        ctx.setLineDash([6, 6]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 1.65 * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Shield bubble aura
+      if (hasShield) {
+        ctx.save();
+        const shieldGrad = ctx.createRadialGradient(0, 0, radius * 0.6, 0, 0, radius * 1.55);
+        shieldGrad.addColorStop(0, 'rgba(45, 212, 191, 0.04)');
+        shieldGrad.addColorStop(0.8, 'rgba(45, 212, 191, 0.25)');
+        shieldGrad.addColorStop(1, 'rgba(153, 246, 228, 0.65)');
+        ctx.fillStyle = shieldGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 1.55, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(153, 246, 228, 0.75)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Rotate smoothly toward swimming angle, flip vertically if facing left
+      ctx.rotate(angle);
+      if (facing < 0) {
+        ctx.scale(1, -1);
+      }
+
+      const wag = Math.sin(tailPhase) * 0.34;
+      const bodyLen = radius * 1.32;
+      const bodyHeight = radius * 0.84;
+
+      // Tail fin
+      ctx.save();
+      ctx.translate(-bodyLen * 0.78, 0);
+      ctx.rotate(wag);
+      ctx.fillStyle = palette.fin;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-radius * 0.72, -bodyHeight * 0.72);
+      ctx.lineTo(-radius * 0.48, 0);
+      ctx.lineTo(-radius * 0.72, bodyHeight * 0.72);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Top dorsal fin
+      ctx.fillStyle = palette.fin;
+      ctx.beginPath();
+      ctx.moveTo(-radius * 0.25, -bodyHeight * 0.72);
+      ctx.quadraticCurveTo(radius * 0.1, -bodyHeight * 1.38, radius * 0.42, -bodyHeight * 0.58);
+      ctx.closePath();
+      ctx.fill();
+
+      // Bottom fin
+      ctx.beginPath();
+      ctx.moveTo(-radius * 0.15, bodyHeight * 0.72);
+      ctx.quadraticCurveTo(radius * 0.12, bodyHeight * 1.22, radius * 0.35, bodyHeight * 0.55);
+      ctx.closePath();
+      ctx.fill();
+
+      // Main fish body
+      const bodyGrad = ctx.createLinearGradient(0, -bodyHeight, 0, bodyHeight);
+      bodyGrad.addColorStop(0, palette.body);
+      bodyGrad.addColorStop(0.65, palette.body);
+      bodyGrad.addColorStop(1, palette.belly);
+
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, bodyLen, bodyHeight, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Decorative stripe
+      ctx.fillStyle = palette.stripe;
+      ctx.globalAlpha = 0.72;
+      ctx.beginPath();
+      ctx.ellipse(radius * 0.08, 0, radius * 0.16, bodyHeight * 0.78, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Predator teeth / fierce accent
+      if (isPredator) {
+        ctx.fillStyle = '#ffffff';
+        const jawOpen = 0.12 + Math.abs(Math.sin(state.time * 4)) * 0.12;
+        ctx.beginPath();
+        ctx.moveTo(bodyLen * 0.65, bodyHeight * 0.12);
+        ctx.lineTo(bodyLen * 0.85, bodyHeight * (0.28 + jawOpen));
+        ctx.lineTo(bodyLen * 0.96, bodyHeight * 0.08);
+        ctx.closePath();
+        ctx.fill();
+      } else if (isPlayer && biteAnim > 0) {
+        // Happy open mouth bite animation
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(bodyLen * 0.82, bodyHeight * 0.08, radius * 0.24 * biteAnim, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Pectoral side fin
+      ctx.save();
+      ctx.translate(radius * 0.08, bodyHeight * 0.22);
+      ctx.rotate(Math.cos(tailPhase * 0.8) * 0.25);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, radius * 0.34, radius * 0.16, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Eye
+      const eyeX = bodyLen * 0.52;
+      const eyeY = -bodyHeight * 0.22;
+      const eyeR = Math.max(3.2, radius * 0.21);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(eyeX, eyeY, eyeR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = isPredator ? '#dc2626' : '#0f172a';
+      ctx.beginPath();
+      ctx.arc(eyeX + eyeR * 0.25, eyeY, eyeR * 0.54, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(eyeX + eyeR * 0.42, eyeY - eyeR * 0.22, eyeR * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle crown / badge on player fish
+      if (isPlayer) {
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.moveTo(-radius * 0.1, -bodyHeight * 0.92);
+        ctx.lineTo(0, -bodyHeight * 1.32);
+        ctx.lineTo(radius * 0.12, -bodyHeight * 0.92);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    function drawPowerupItem(item) {
+      ctx.save();
+      ctx.translate(item.x, item.y + Math.sin(state.time * 3.5 + item.phase) * 7);
+
+      const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, item.r * 1.65);
+      glow.addColorStop(0, item.color + '88');
+      glow.addColorStop(1, item.color + '00');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, item.r * 1.65, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.strokeStyle = item.color;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, item.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = `${Math.round(item.r * 1.05)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(item.icon, 0, 1);
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 7. FISH SPAWNING, AI, COLLISIONS & PARTICLES
+    // =========================================================================
+    function createFish(forceType = null) {
+      const pRadius = getPlayerRadius();
+      const rand = Math.random();
+
+      // Decide whether to spawn smaller prey or larger predator relative to player size
+      let isPredator;
+      if (forceType === 'prey') {
+        isPredator = false;
+      } else if (forceType === 'predator') {
+        isPredator = true;
+      } else {
+        const predatorChance = Math.min(0.42, 0.24 + (player.level - 1) * 0.04);
+        isPredator = rand < predatorChance;
+      }
+
+      let radius;
+      if (isPredator) {
+        // Larger than player so it's a threat (unless player grows past it later)
+        radius = Math.max(pRadius * (1.28 + Math.random() * 0.65), 34 + Math.random() * 24);
+      } else {
+        // Smaller than player so player can eat it
+        const minR = 11;
+        const maxR = Math.max(15, pRadius * 0.82);
+        radius = minR + Math.random() * Math.max(4, maxR - minR);
+      }
+
+      const fromLeft = Math.random() < 0.5;
+      const x = fromLeft ? -radius * 2 - 20 : state.width + radius * 2 + 20;
+      const y = 75 + Math.random() * Math.max(120, state.height - 150);
+
+      const baseSpeed = isPredator
+        ? 75 + Math.random() * 85 + Math.min(80, state.score * 0.04)
+        : 65 + Math.random() * 95;
+
+      const dirX = fromLeft ? 1 : -1;
+      const angle = dirX > 0 ? 0 : Math.PI;
+      const palette = isPredator
+        ? { body: '#e11d48', belly: '#fda4af', fin: '#881337', stripe: '#fde047' }
+        : FISH_PALETTES[Math.floor(Math.random() * FISH_PALETTES.length)];
+
+      return {
+        x,
+        y,
+        vx: dirX * baseSpeed,
+        vy: (Math.random() - 0.5) * 35,
+        speed: baseSpeed,
+        radius,
+        angle,
+        facing: dirX,
+        tailPhase: Math.random() * Math.PI * 2,
+        palette,
+        isPredator,
+        wavePhase: Math.random() * Math.PI * 2,
+        waveFreq: 1.5 + Math.random() * 2.0,
+        waveAmp: 18 + Math.random() * 28,
+        points: Math.max(10, Math.round(radius * 1.4)),
+      };
+    }
+
+    function populateInitialFish() {
+      otherFish = [];
+      const desiredCount = Math.min(28, Math.max(14, Math.floor((state.width * state.height) / 55000)));
+      // Ensure plenty of edible prey at start
+      for (let i = 0; i < Math.ceil(desiredCount * 0.72); i++) {
+        const f = createFish('prey');
+        f.x = Math.random() * state.width;
+        otherFish.push(f);
+      }
+      for (let i = 0; i < Math.floor(desiredCount * 0.28); i++) {
+        const f = createFish('predator');
+        f.x = Math.random() < 0.5 ? -80 : state.width + 80;
+        otherFish.push(f);
+      }
+    }
+
+    function spawnPowerup() {
+      const types = [
+        { type: 'speed', icon: '⚡', color: '#38bdf8', label: 'Hız Patlaması' },
+        { type: 'magnet', icon: '🧲', color: '#facc15', label: 'Balık Mıknatısı' },
+        { type: 'shield', icon: '🛡️', color: '#2dd4bf', label: 'Koruma Kalkanı' },
+      ];
+      const chosen = types[Math.floor(Math.random() * types.length)];
+      powerupItems.push({
+        ...chosen,
+        x: 90 + Math.random() * Math.max(100, state.width - 180),
+        y: 110 + Math.random() * Math.max(120, state.height - 200),
+        r: 18,
+        phase: Math.random() * Math.PI * 2,
+        life: 13,
+      });
+    }
+
+    function spawnBurst(x, y, color, count = 14) {
+      for (let i = 0; i < count; i++) {
+        const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const spd = 45 + Math.random() * 155;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          r: 2.5 + Math.random() * 4.5,
+          color,
+          alpha: 1,
+          life: 0.45 + Math.random() * 0.35,
+          maxLife: 0.8,
+        });
+      }
+    }
+
+    function spawnFloatingText(x, y, text, color = '#ffffff') {
+      floatingTexts.push({
+        x,
+        y,
+        vy: -42,
+        text,
+        color,
+        alpha: 1,
+        life: 1.0,
+      });
+    }
+
+    function updateFishAndCollisions(dt) {
+      const pRadius = getPlayerRadius();
+      const desiredCount = Math.min(28, Math.max(14, Math.floor((state.width * state.height) / 55000)));
+
+      // Maintain fish population & balance prey vs predator
+      const preyCount = otherFish.filter((f) => f.radius < pRadius * 0.92).length;
+      if (otherFish.length < desiredCount) {
+        otherFish.push(createFish(preyCount < 6 ? 'prey' : null));
+      }
+
+      for (let i = otherFish.length - 1; i >= 0; i--) {
+        const f = otherFish[i];
+        f.wavePhase += f.waveFreq * dt;
+
+        // Magnet pulls smaller fish toward player
+        const dxToPlayer = player.x - f.x;
+        const dyToPlayer = player.y - f.y;
+        const distToPlayer = Math.hypot(dxToPlayer, dyToPlayer);
+        const isEdible = f.radius < pRadius * 0.92;
+
+        if (state.powerups.magnetTimer > 0 && isEdible && distToPlayer < 290 && distToPlayer > 1) {
+          const pull = 280 * dt;
+          f.vx += (dxToPlayer / distToPlayer) * pull;
+          f.vy += (dyToPlayer / distToPlayer) * pull;
+          const curSpd = Math.hypot(f.vx, f.vy);
+          const maxPullSpd = 290;
+          if (curSpd > maxPullSpd) {
+            f.vx = (f.vx / curSpd) * maxPullSpd;
+            f.vy = (f.vy / curSpd) * maxPullSpd;
+          }
+        } else {
+          // Gentle sinusoidal swim path
+          const targetVy = Math.cos(f.wavePhase) * f.waveAmp;
+          f.vy += (targetVy - f.vy) * Math.min(1, dt * 3);
+          const targetVx = f.facing * f.speed;
+          f.vx += (targetVx - f.vx) * Math.min(1, dt * 2.5);
+        }
+
+        f.x += f.vx * dt;
+        f.y += f.vy * dt;
+
+        // Keep within vertical bounds softly
+        if (f.y < 65) {
+          f.y = 65;
+          f.vy = Math.abs(f.vy);
+        } else if (f.y > state.height - 55) {
+          f.y = state.height - 55;
+          f.vy = -Math.abs(f.vy);
+        }
+
+        // Update facing & angle
+        if (Math.abs(f.vx) > 4) {
+          f.facing = f.vx >= 0 ? 1 : -1;
+        }
+        const moveAngle = Math.atan2(f.vy, f.vx);
+        f.angle = moveAngle;
+        f.tailPhase += (9 + f.speed * 0.05) * dt;
+
+        // Remove offscreen fish
+        if (f.x < -f.radius * 4 - 80 || f.x > state.width + f.radius * 4 + 80) {
+          otherFish.splice(i, 1);
+          continue;
+        }
+
+        // Collision check with player
+        const hitDist = pRadius * 0.82 + f.radius * 0.78;
+        if (distToPlayer < hitDist) {
+          if (f.radius < pRadius * 0.94) {
+            // Eat smaller fish!
+            state.combo += 1;
+            state.comboTimer = 2.6;
+            const comboBonus = Math.min(3, 1 + (state.combo - 1) * 0.25);
+            const earned = Math.round(f.points * comboBonus);
+            state.score += earned;
+            state.eatenCount += 1;
+
+            // Grow player smoothly
+            const growthGain = Math.min(0.065, 0.014 + (f.radius / Math.max(18, pRadius)) * 0.025);
+            player.targetScale = Math.min(3.1, player.targetScale + growthGain);
+            player.biteAnim = 1.0;
+
+            sound.playEat(state.combo);
+            spawnBurst(f.x, f.y, f.palette.body, 14);
+            spawnFloatingText(
+              f.x,
+              f.y - 10,
+              state.combo > 1 ? `+${earned} (${state.combo}x)` : `+${earned}`,
+              '#fde047'
+            );
+
+            otherFish.splice(i, 1);
+            updateGrowthStage();
+            updateHud();
+          } else if (f.radius > pRadius * 1.08) {
+            // Larger predator hit
+            if (state.invulnTimer <= 0) {
+              if (state.powerups.shieldTimer > 0) {
+                // Shield absorbs hit!
+                state.powerups.shieldTimer = 0;
+                state.invulnTimer = 1.1;
+                sound.playPowerup();
+                spawnBurst(player.x, player.y, '#2dd4bf', 20);
+                spawnFloatingText(player.x, player.y - 24, 'Kalkan Korudu! 🛡️', '#99f6e4');
+                // Push predator away
+                const nx = (f.x - player.x) / Math.max(1, distToPlayer);
+                const ny = (f.y - player.y) / Math.max(1, distToPlayer);
+                f.vx = nx * 240;
+                f.vy = ny * 240;
+              } else {
+                // Lose a life
+                state.lives -= 1;
+                state.combo = 0;
+                state.invulnTimer = INVULNERABILITY_DURATION;
+                state.screenShake = 12;
+                sound.playHurt();
+                spawnBurst(player.x, player.y, '#fb7185', 22);
+                spawnFloatingText(player.x, player.y - 24, 'Dikkat! -1 Can 💔', '#fda4af');
+                updateHud();
+
+                if (state.lives <= 0) {
+                  triggerGameOver('Büyük bir balıkla çarpıştın ve canın tükendi!');
+                  return;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // Power-up spawning & pickup
+      powerupSpawnTimer -= dt;
+      if (powerupSpawnTimer <= 0 && powerupItems.length < 2) {
+        spawnPowerup();
+        powerupSpawnTimer = 10 + Math.random() * 6;
+      }
+
+      for (let i = powerupItems.length - 1; i >= 0; i--) {
+        const item = powerupItems[i];
+        item.life -= dt;
+        if (item.life <= 0) {
+          powerupItems.splice(i, 1);
+          continue;
+        }
+        const d = Math.hypot(player.x - item.x, player.y - item.y);
+        if (d < pRadius + item.r + 6) {
+          sound.playPowerup();
+          spawnBurst(item.x, item.y, item.color, 16);
+          if (item.type === 'speed') {
+            state.powerups.speedTimer = 6.5;
+            spawnFloatingText(item.x, item.y - 16, 'Hız Patlaması! ⚡', '#7dd3fc');
+          } else if (item.type === 'magnet') {
+            state.powerups.magnetTimer = 8.0;
+            spawnFloatingText(item.x, item.y - 16, 'Balık Mıknatısı! 🧲', '#fde047');
+          } else if (item.type === 'shield') {
+            state.powerups.shieldTimer = 12.0;
+            spawnFloatingText(item.x, item.y - 16, 'Koruma Kalkanı! 🛡️', '#5eead4');
+          }
+          powerupItems.splice(i, 1);
+          updatePowerupBar();
+        }
+      }
+
+      // Update particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vx *= 0.94;
+        pt.vy *= 0.94;
+        pt.life -= dt;
+        pt.alpha = Math.max(0, pt.life / pt.maxLife);
+        if (pt.life <= 0) {
+          particles.splice(i, 1);
+        }
+      }
+
+      // Update floating texts
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy * dt;
+        ft.life -= dt;
+        ft.alpha = Math.max(0, ft.life);
+        if (ft.life <= 0) {
+          floatingTexts.splice(i, 1);
+        }
+      }
+    }
+
+    function drawParticlesAndTexts() {
+      for (const pt of particles) {
+        ctx.save();
+        ctx.globalAlpha = pt.alpha;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (const ft of floatingTexts) {
+        ctx.save();
+        ctx.globalAlpha = ft.alpha;
+        ctx.font = '700 15px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = 'rgba(2, 12, 27, 0.85)';
+        ctx.lineWidth = 4;
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+    }
+
+    // =========================================================================
+    // 8. PLAYER MOVEMENT & BODY TRACKING / KEYBOARD / POINTER CONTROLS
+    // =========================================================================
+    function updatePlayer(dt) {
+      // Timers
+      if (state.invulnTimer > 0) state.invulnTimer = Math.max(0, state.invulnTimer - dt);
+      if (state.comboTimer > 0) {
+        state.comboTimer -= dt;
+        if (state.comboTimer <= 0) state.combo = 0;
+      }
+
+      let powerupChanged = false;
+      if (state.powerups.speedTimer > 0) {
+        state.powerups.speedTimer = Math.max(0, state.powerups.speedTimer - dt);
+        powerupChanged = true;
+      }
+      if (state.powerups.magnetTimer > 0) {
+        state.powerups.magnetTimer = Math.max(0, state.powerups.magnetTimer - dt);
+        powerupChanged = true;
+      }
+      if (state.powerups.shieldTimer > 0) {
+        state.powerups.shieldTimer = Math.max(0, state.powerups.shieldTimer - dt);
+        powerupChanged = true;
+      }
+      if (powerupChanged) updatePowerupBar();
+
+      // Smoothly interpolate fish scale toward targetScale
+      player.scale += (player.targetScale - player.scale) * Math.min(1, dt * 7);
+      if (player.biteAnim > 0) {
+        player.biteAnim = Math.max(0, player.biteAnim - dt * 4.5);
+      }
+
+      const speedBoost = state.powerups.speedTimer > 0 ? 1.45 : 1.0;
+      const maxSpeed = 420 * speedBoost;
+      const steerResponsiveness = 7.2 * speedBoost;
+
+      // Determine target position based on active input source
+      let desiredX = player.x;
+      let desiredY = player.y;
+
+      const hasKeyInput = state.keys.up || state.keys.down || state.keys.left || state.keys.right;
+
+      if (hasKeyInput) {
+        state.inputSource = 'KEYBOARD';
+        const kx = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
+        const ky = (state.keys.down ? 1 : 0) - (state.keys.up ? 1 : 0);
+        const len = Math.hypot(kx, ky) || 1;
+        const stepDist = maxSpeed * 0.45;
+        desiredX = player.x + (kx / len) * stepDist;
+        desiredY = player.y + (ky / len) * stepDist;
+      } else if (state.bodyTrackingActive && state.bodyDetected) {
+        state.inputSource = 'BODY';
+        desiredX = state.filteredTargetNorm.x * state.width;
+        desiredY = state.filteredTargetNorm.y * state.height;
+      } else if (state.pointerActive) {
+        state.inputSource = 'POINTER';
+        desiredX = state.pointerTargetNorm.x * state.width;
+        desiredY = state.pointerTargetNorm.y * state.height;
+      } else {
+        state.inputSource = state.bodyTrackingActive ? 'BODY' : 'KEYBOARD';
+      }
+
+      updateModeBadge();
+
+      // Clamp target inside safe underwater bounds
+      const pad = getPlayerRadius() + 18;
+      desiredX = Math.max(pad, Math.min(state.width - pad, desiredX));
+      desiredY = Math.max(72, Math.min(state.height - 48, desiredY));
+
+      // Spring-like water steering toward target
+      const dx = desiredX - player.x;
+      const dy = desiredY - player.y;
+      const desiredVx = dx * steerResponsiveness;
+      const desiredVy = dy * steerResponsiveness;
+
+      // Clamp speed
+      const desiredSpeed = Math.hypot(desiredVx, desiredVy);
+      let clampedVx = desiredVx;
+      let clampedVy = desiredVy;
+      if (desiredSpeed > maxSpeed) {
+        clampedVx = (desiredVx / desiredSpeed) * maxSpeed;
+        clampedVy = (desiredVy / desiredSpeed) * maxSpeed;
+      }
+
+      // Apply natural water drag / inertia
+      const drag = Math.min(1, dt * 8.5);
+      player.vx += (clampedVx - player.vx) * drag;
+      player.vy += (clampedVy - player.vy) * drag;
+
+      player.x += player.vx * dt;
+      player.y += player.vy * dt;
+
+      // Hard clamp inside arena
+      player.x = Math.max(pad, Math.min(state.width - pad, player.x));
+      player.y = Math.max(72, Math.min(state.height - 48, player.y));
+
+      // Facing & swimming angle
+      const speed = Math.hypot(player.vx, player.vy);
+      if (speed > 14) {
+        const targetFacing = player.vx >= 0 ? 1 : -1;
+        player.facing = targetFacing;
+        const rawAngle = Math.atan2(player.vy, player.vx);
+        // Normalize angle smoothly
+        let diff = rawAngle - player.angle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        player.angle += diff * Math.min(1, dt * 12);
+      } else {
+        // Gentle idle tilt toward 0
+        let diff = 0 - player.angle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        player.angle += diff * Math.min(1, dt * 5);
+      }
+
+      player.tailPhase += (8 + speed * 0.045) * dt;
+
+      // Emit gentle swimming bubbles when moving fast
+      if (speed > 140 && Math.random() < dt * 14) {
+        bubbles.push({
+          x: player.x - Math.cos(player.angle) * getPlayerRadius() * 0.9,
+          y: player.y - Math.sin(player.angle) * getPlayerRadius() * 0.9,
+          r: 1.8 + Math.random() * 2.8,
+          speed: 25 + Math.random() * 25,
+          wobblePhase: Math.random() * Math.PI * 2,
+          wobbleAmp: 6,
+          alpha: 0.35,
+        });
+      }
+    }
+
+    // =========================================================================
+    // 9. MEDIAPIPE POSE LANDMARKER INTEGRATION & PREVIEW SKELETON
+    // =========================================================================
+    let poseLandmarker = null;
+    let isLoadingPoseModel = false;
+    let cameraStream = null;
+    let lastVideoTime = -1;
+
+    // Key pose connections for drawing a crisp skeleton on preview canvas
+    const POSE_CONNECTIONS = [
+      [11, 12], // Left - Right shoulder
+      [11, 13], [13, 15], // Left arm
+      [12, 14], [14, 16], // Right arm
+      [11, 23], [12, 24], // Torso sides
+      [23, 24], // Hips
+      [0, 11], [0, 12], // Nose to shoulders
+    ];
+
+    async function initPoseLandmarker() {
+      if (poseLandmarker || isLoadingPoseModel) return poseLandmarker;
+      isLoadingPoseModel = true;
+      ui.poseStatusText.textContent = 'Yapay zeka vücut modeli yükleniyor...';
+
+      try {
+        const vision = await FilesetResolver.forVisionTasks(
+          'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+        );
+        poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath:
+              'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+            delegate: 'GPU',
+          },
+          runningMode: 'VIDEO',
+          numPoses: 1,
+          minPoseDetectionConfidence: 0.5,
+          minPosePresenceConfidence: 0.5,
+          minTrackingConfidence: 0.5,
+        });
+        isLoadingPoseModel = false;
+        return poseLandmarker;
+      } catch (err) {
+        isLoadingPoseModel = false;
+        console.error('MediaPipe PoseLandmarker hatası:', err);
+        throw err;
+      }
+    }
+
+    async function startCameraTracking() {
+      if (state.bodyTrackingActive) return;
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        ui.poseStatusText.textContent = 'Tarayıcınız kamera erişimini desteklemiyor. Fare veya klavye kullanabilirsiniz.';
+        showToast('Kamera desteklenmiyor — Fare / Klavye ile devam edebilirsin.');
+        return;
+      }
+
+      ui.startCamBtn.disabled = true;
+      ui.startCamBtn.textContent = 'Başlatılıyor...';
+      ui.poseOverlayPlaceholder.classList.remove('hidden');
+      ui.poseStatusText.textContent = 'Kamera izni bekleniyor...';
+
+      try {
+        await initPoseLandmarker();
+
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+            facingMode: 'user',
+          },
+          audio: false,
+        });
+
+        videoEl.srcObject = cameraStream;
+        await videoEl.play();
+
+        state.bodyTrackingActive = true;
+        state.bodyDetected = false;
+        state.bodyAnchor = null;
+
+        ui.startCamBtn.classList.add('hidden');
+        ui.stopCamBtn.classList.remove('hidden');
+        ui.poseOverlayPlaceholder.classList.add('hidden');
+        ui.trackingLivePill.classList.remove('hidden');
+        updateModeBadge();
+        showToast('Kamera açıldı! Hareket ederek vücut merkezini hizala.');
+      } catch (err) {
+        console.warn('Kamera açılamadı:', err);
+        state.bodyTrackingActive = false;
+        state.bodyDetected = false;
+        ui.poseOverlayPlaceholder.classList.remove('hidden');
+        ui.trackingLivePill.classList.add('hidden');
+        ui.poseStatusText.textContent =
+          'Kamera erişimi verilmedi veya bulunamadı. Fare / WASD / Yön tuşlarıyla oynayabilirsin.';
+        updateModeBadge();
+        showToast('Kamera açılamadı — Fare veya klavye kontrolü aktif.');
+      } finally {
+        ui.startCamBtn.disabled = false;
+        ui.startCamBtn.textContent = 'Kamerayı Başlat';
+      }
+    }
+
+    function stopCameraTracking() {
+      state.bodyTrackingActive = false;
+      state.bodyDetected = false;
+      state.bodyAnchor = null;
+
+      if (cameraStream) {
+        cameraStream.getTracks().forEach((t) => t.stop());
+        cameraStream = null;
+      }
+      videoEl.srcObject = null;
+      lastVideoTime = -1;
+
+      poseCtx.clearRect(0, 0, poseCanvas.width, poseCanvas.height);
+      ui.stopCamBtn.classList.add('hidden');
+      ui.startCamBtn.classList.remove('hidden');
+      ui.trackingLivePill.classList.add('hidden');
+      ui.poseOverlayPlaceholder.classList.remove('hidden');
+      ui.poseStatusText.textContent = 'Kamera kapatıldı. Fare veya klavye ile oynamaya devam edebilirsin.';
+      updateModeBadge();
+    }
+
+    function computeUpperBodyCenter(landmarks) {
+      // Landmarks: 0 = nose, 11 = left shoulder, 12 = right shoulder, 23 = left hip, 24 = right hip
+      const nose = landmarks[0];
+      const lSh = landmarks[11];
+      const rSh = landmarks[12];
+      const lHip = landmarks[23];
+      const rHip = landmarks[24];
+
+      // Mirror X so moving right in front of webcam moves fish right on screen
+      const mirrorX = (lm) => 1.0 - lm.x;
+
+      if (lSh && rSh && (lSh.visibility ?? 1) > 0.35 && (rSh.visibility ?? 1) > 0.35) {
+        let cx = (mirrorX(lSh) + mirrorX(rSh)) * 0.5;
+        let cy = (lSh.y + rSh.y) * 0.5;
+
+        if (lHip && rHip && (lHip.visibility ?? 0) > 0.3 && (rHip.visibility ?? 0) > 0.3) {
+          const hipX = (mirrorX(lHip) + mirrorX(rHip)) * 0.5;
+          const hipY = (lHip.y + rHip.y) * 0.5;
+          // Blend shoulders and hips for torso center
+          cx = cx * 0.65 + hipX * 0.35;
+          cy = cy * 0.65 + hipY * 0.35;
+        } else if (nose && (nose.visibility ?? 0) > 0.35) {
+          cy = cy * 0.75 + nose.y * 0.25;
+        }
+
+        return { x: cx, y: cy };
+      }
+
+      if (nose && (nose.visibility ?? 0) > 0.35) {
+        return { x: mirrorX(nose), y: nose.y };
+      }
+
+      return null;
+    }
+
+    function renderPosePreview(landmarks, center) {
+      const pw = poseCanvas.width;
+      const ph = poseCanvas.height;
+      poseCtx.clearRect(0, 0, pw, ph);
+
+      // Draw mirrored video frame onto preview canvas
+      if (videoEl.readyState >= 2) {
+        poseCtx.save();
+        poseCtx.translate(pw, 0);
+        poseCtx.scale(-1, 1);
+        poseCtx.globalAlpha = 0.72;
+        poseCtx.drawImage(videoEl, 0, 0, pw, ph);
+        poseCtx.restore();
+      }
+
+      if (!landmarks || landmarks.length === 0) return;
+
+      const toPx = (lm) => ({
+        x: (1.0 - lm.x) * pw,
+        y: lm.y * ph,
+        vis: lm.visibility ?? 1,
+      });
+
+      // Draw skeleton lines
+      poseCtx.save();
+      poseCtx.strokeStyle = 'rgba(45, 212, 191, 0.85)';
+      poseCtx.lineWidth = 2;
+      for (const [aIdx, bIdx] of POSE_CONNECTIONS) {
+        const a = landmarks[aIdx];
+        const b = landmarks[bIdx];
+        if (!a || !b) continue;
+        if ((a.visibility ?? 1) < 0.35 || (b.visibility ?? 1) < 0.35) continue;
+        const pa = toPx(a);
+        const pb = toPx(b);
+        poseCtx.beginPath();
+        poseCtx.moveTo(pa.x, pa.y);
+        poseCtx.lineTo(pb.x, pb.y);
+        poseCtx.stroke();
+      }
+
+      // Draw landmark joints
+      for (let i = 0; i <= 24; i++) {
+        const lm = landmarks[i];
+        if (!lm || (lm.visibility ?? 1) < 0.35) continue;
+        const p = toPx(lm);
+        poseCtx.fillStyle = '#38bdf8';
+        poseCtx.beginPath();
+        poseCtx.arc(p.x, p.y, 2.6, 0, Math.PI * 2);
+        poseCtx.fill();
+      }
+
+      // Draw anchor crosshair & tracked torso center
+      if (state.bodyAnchor) {
+        const ax = state.bodyAnchor.x * pw;
+        const ay = state.bodyAnchor.y * ph;
+        poseCtx.strokeStyle = 'rgba(253, 224, 71, 0.7)';
+        poseCtx.setLineDash([3, 3]);
+        poseCtx.lineWidth = 1.4;
+        poseCtx.beginPath();
+        poseCtx.arc(ax, ay, 8, 0, Math.PI * 2);
+        poseCtx.stroke();
+        poseCtx.setLineDash([]);
+      }
+
+      if (center) {
+        const tx = center.x * pw;
+        const ty = center.y * ph;
+        poseCtx.fillStyle = '#facc15';
+        poseCtx.beginPath();
+        poseCtx.arc(tx, ty, 5.5, 0, Math.PI * 2);
+        poseCtx.fill();
+        poseCtx.strokeStyle = '#0f172a';
+        poseCtx.lineWidth = 1.5;
+        poseCtx.stroke();
+      }
+
+      poseCtx.restore();
+    }
+
+    function processBodyTracking() {
+      if (!state.bodyTrackingActive || !poseLandmarker || videoEl.readyState < 2) return;
+      if (videoEl.currentTime === lastVideoTime) return;
+      lastVideoTime = videoEl.currentTime;
+
+      try {
+        const result = poseLandmarker.detectForVideo(videoEl, performance.now());
+        const landmarks = result?.landmarks?.[0];
+
+        if (!landmarks) {
+          state.bodyDetected = false;
+          renderPosePreview(null, null);
+          return;
+        }
+
+        const center = computeUpperBodyCenter(landmarks);
+        if (!center) {
+          state.bodyDetected = false;
+          renderPosePreview(landmarks, null);
+          return;
+        }
+
+        state.bodyDetected = true;
+
+        // Auto-calibrate initial anchor on first detection
+        if (!state.bodyAnchor) {
+          state.bodyAnchor = { x: center.x, y: center.y };
+        }
+
+        // Convert relative movement from anchor into screen normalized coordinates (0..1)
+        const relX = (center.x - state.bodyAnchor.x) * state.sensitivity * 2.35;
+        const relY = (center.y - state.bodyAnchor.y) * state.sensitivity * 2.55;
+
+        const targetNormX = Math.max(0.06, Math.min(0.94, 0.5 + relX));
+        const targetNormY = Math.max(0.12, Math.min(0.9, 0.5 + relY));
+
+        // Exponential smoothing
+        state.filteredTargetNorm.x += (targetNormX - state.filteredTargetNorm.x) * state.smoothing;
+        state.filteredTargetNorm.y += (targetNormY - state.filteredTargetNorm.y) * state.smoothing;
+
+        renderPosePreview(landmarks, center);
+      } catch (err) {
+        console.warn('Pose kare algılama hatası:', err);
+      }
+    }
+
+    // =========================================================================
+    // 10. UI & GAME FLOW MANAGEMENT
+    // =========================================================================
+    function updateHud() {
+      ui.hudScore.textContent = state.score.toLocaleString('tr-TR');
+      ui.hudHighScore.textContent = highScore.toLocaleString('tr-TR');
+      const stage = GROWTH_STAGES.find((s) => s.level === player.level) || GROWTH_STAGES[0];
+      ui.hudLevel.textContent = `Sv.${player.level} • ${player.targetScale.toFixed(1)}x (${stage.name})`;
+
+      let heartsHtml = '';
+      for (let i = 0; i < MAX_LIVES; i++) {
+        heartsHtml += i < state.lives ? '<span>❤️</span>' : '<span class="opacity-30 grayscale">🖤</span>';
+      }
+      ui.hudLives.innerHTML = heartsHtml;
+    }
+
+    function updatePowerupBar() {
+      const pills = [];
+      if (state.powerups.speedTimer > 0) {
+        pills.push(
+          `<div class="glass-panel rounded-full px-3 py-1 text-xs font-semibold text-sky-200 border border-sky-300/40">⚡ Hız: ${state.powerups.speedTimer.toFixed(1)}s</div>`
+        );
+      }
+      if (state.powerups.magnetTimer > 0) {
+        pills.push(
+          `<div class="glass-panel rounded-full px-3 py-1 text-xs font-semibold text-amber-200 border border-amber-300/40">🧲 Mıknatıs: ${state.powerups.magnetTimer.toFixed(1)}s</div>`
+        );
+      }
+      if (state.powerups.shieldTimer > 0) {
+        pills.push(
+          `<div class="glass-panel rounded-full px-3 py-1 text-xs font-semibold text-teal-200 border border-teal-300/40">🛡️ Kalkan: ${state.powerups.shieldTimer.toFixed(1)}s</div>`
+        );
+      }
+      ui.powerupBar.innerHTML = pills.join('');
+    }
+
+    function updateModeBadge() {
+      if (state.bodyTrackingActive) {
+        if (state.bodyDetected) {
+          ui.modeIndicatorDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 live-dot';
+          ui.modeIndicatorText.textContent = 'Vücut Takibi Aktif';
+        } else {
+          ui.modeIndicatorDot.className = 'w-2.5 h-2.5 rounded-full bg-cyan-400';
+          ui.modeIndicatorText.textContent = 'Vücut Aranıyor...';
+        }
+      } else if (state.inputSource === 'KEYBOARD') {
+        ui.modeIndicatorDot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400';
+        ui.modeIndicatorText.textContent = 'Klavye (WASD / Yön)';
+      } else {
+        ui.modeIndicatorDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-300';
+        ui.modeIndicatorText.textContent = 'Fare / Dokunmatik';
+      }
+    }
+
+    function resetGameState() {
+      state.score = 0;
+      state.eatenCount = 0;
+      state.combo = 0;
+      state.comboTimer = 0;
+      state.lives = MAX_LIVES;
+      state.invulnTimer = 1.0;
+      state.screenShake = 0;
+      state.isNewRecord = false;
+      state.powerups.speedTimer = 0;
+      state.powerups.magnetTimer = 0;
+      state.powerups.shieldTimer = 0;
+      state.filteredTargetNorm = { x: 0.5, y: 0.5 };
+      state.pointerTargetNorm = { x: 0.5, y: 0.5 };
+
+      player.x = state.width * 0.5;
+      player.y = state.height * 0.5;
+      player.vx = 0;
+      player.vy = 0;
+      player.angle = 0;
+      player.facing = 1;
+      player.scale = 1.0;
+      player.targetScale = 1.0;
+      player.level = 1;
+      player.biteAnim = 0;
+
+      powerupItems = [];
+      particles = [];
+      floatingTexts = [];
+      powerupSpawnTimer = 6.5;
+
+      populateInitialFish();
+      updateGrowthStage();
+      updateHud();
+      updatePowerupBar();
+    }
+
+    function startGame() {
+      sound.ensureContext();
+      resetGameState();
+      state.status = 'PLAYING';
+      ui.startScreen.classList.add('hidden');
+      ui.pauseScreen.classList.add('hidden');
+      ui.gameOverScreen.classList.add('hidden');
+      ui.pauseLabel.textContent = 'Duraklat';
+      ui.pauseIcon.textContent = '⏸️';
+    }
+
+    function togglePause() {
+      if (state.status === 'PLAYING') {
+        state.status = 'PAUSED';
+        ui.pauseScreen.classList.remove('hidden');
+        ui.pauseScreen.classList.add('flex');
+        ui.pauseLabel.textContent = 'Devam';
+        ui.pauseIcon.textContent = '▶️';
+      } else if (state.status === 'PAUSED') {
+        state.status = 'PLAYING';
+        ui.pauseScreen.classList.add('hidden');
+        ui.pauseScreen.classList.remove('flex');
+        ui.pauseLabel.textContent = 'Duraklat';
+        ui.pauseIcon.textContent = '⏸️';
+      }
+    }
+
+    function triggerGameOver(reason) {
+      state.status = 'GAMEOVER';
+      state.gameOverReason = reason;
+      sound.playGameOver();
+
+      if (state.score > highScore) {
+        highScore = state.score;
+        state.isNewRecord = true;
+        try {
+          localStorage.setItem(STORAGE_KEY_HIGH_SCORE, String(highScore));
+        } catch (_) {}
+      }
+
+      ui.finalScore.textContent = state.score.toLocaleString('tr-TR');
+      ui.finalHighScore.textContent = highScore.toLocaleString('tr-TR');
+      ui.finalSize.textContent = `${player.targetScale.toFixed(1)}x (Sv.${player.level})`;
+      ui.gameOverReason.textContent = reason;
+
+      if (state.isNewRecord && state.score > 0) {
+        ui.newRecordBadge.classList.remove('hidden');
+      } else {
+        ui.newRecordBadge.classList.add('hidden');
+      }
+
+      ui.hudHighScore.textContent = highScore.toLocaleString('tr-TR');
+      ui.gameOverScreen.classList.remove('hidden');
+      ui.gameOverScreen.classList.add('flex');
+    }
+
+    // =========================================================================
+    // 11. EVENT LISTENERS (RESIZE, POINTER, KEYBOARD, UI BUTTONS)
+    // =========================================================================
+    function handleResize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      state.width = window.innerWidth;
+      state.height = window.innerHeight;
+
+      canvas.width = Math.floor(state.width * dpr);
+      canvas.height = Math.floor(state.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Keep preview canvas crisp
+      poseCanvas.width = 320;
+      poseCanvas.height = 180;
+
+      player.x = Math.min(Math.max(60, player.x), state.width - 60);
+      player.y = Math.min(Math.max(80, player.y), state.height - 60);
+
+      initScenery();
+    }
+
+    window.addEventListener('resize', handleResize);
+
+    // Pointer / touch movement on canvas
+    function updatePointerFromEvent(e) {
+      if (state.status !== 'PLAYING') return;
+      if (state.bodyTrackingActive && state.bodyDetected) return;
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      if (typeof clientX !== 'number' || typeof clientY !== 'number') return;
+      state.pointerActive = true;
+      state.inputSource = 'POINTER';
+      state.pointerTargetNorm.x = Math.max(0.04, Math.min(0.96, clientX / state.width));
+      state.pointerTargetNorm.y = Math.max(0.08, Math.min(0.94, clientY / state.height));
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      sound.ensureContext();
+      updatePointerFromEvent(e);
+    });
+    canvas.addEventListener('pointermove', updatePointerFromEvent);
+    canvas.addEventListener('touchmove', updatePointerFromEvent, { passive: true });
+
+    // Keyboard controls
+    window.addEventListener('keydown', (e) => {
+      const key = e.key.toLowerCase();
+      if (key === 'w' || key === 'arrowup') state.keys.up = true;
+      if (key === 's' || key === 'arrowdown') state.keys.down = true;
+      if (key === 'a' || key === 'arrowleft') state.keys.left = true;
+      if (key === 'd' || key === 'arrowright') state.keys.right = true;
+      if (key === 'escape' || key === 'p') {
+        if (state.status === 'PLAYING' || state.status === 'PAUSED') {
+          togglePause();
+        }
+      }
+      if (key === 'c' && state.bodyTrackingActive) {
+        state.bodyAnchor = null;
+        showToast('Vücut merkezi sıfırlandı — düz duruşunu hizala.');
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const key = e.key.toLowerCase();
+      if (key === 'w' || key === 'arrowup') state.keys.up = false;
+      if (key === 's' || key === 'arrowdown') state.keys.down = false;
+      if (key === 'a' || key === 'arrowleft') state.keys.left = false;
+      if (key === 'd' || key === 'arrowright') state.keys.right = false;
+    });
+
+    // UI button bindings
+    ui.startPlayBtn.addEventListener('click', startGame);
+    ui.startWithCamBtn.addEventListener('click', async () => {
+      startGame();
+      await startCameraTracking();
+    });
+
+    ui.startCamBtn.addEventListener('click', startCameraTracking);
+    ui.stopCamBtn.addEventListener('click', stopCameraTracking);
+
+    ui.recenterBodyBtn.addEventListener('click', () => {
+      state.bodyAnchor = null;
+      state.filteredTargetNorm = { x: 0.5, y: 0.5 };
+      showToast('Vücut merkezi yeniden kalibre edildi 🎯');
+    });
+
+    ui.toggleCamHudBtn.addEventListener('click', () => {
+      ui.trackingDrawer.classList.remove('hidden');
+    });
+
+    ui.hideTrackingBtn.addEventListener('click', () => {
+      ui.trackingDrawer.classList.add('hidden');
+    });
+
+    ui.sensitivitySlider.addEventListener('input', (e) => {
+      state.sensitivity = parseFloat(e.target.value);
+      ui.sensitivityVal.textContent = `${state.sensitivity.toFixed(1)}x`;
+    });
+
+    ui.smoothingSlider.addEventListener('input', (e) => {
+      state.smoothing = parseFloat(e.target.value);
+      let label = 'Orta';
+      if (state.smoothing <= 0.12) label = 'Çok Yumuşak';
+      else if (state.smoothing >= 0.32) label = 'Hızlı Tepki';
+      ui.smoothingVal.textContent = label;
+    });
+
+    ui.soundToggleBtn.addEventListener('click', () => {
+      sound.enabled = !sound.enabled;
+      ui.soundIcon.textContent = sound.enabled ? '🔊' : '🔇';
+      if (sound.enabled) {
+        sound.ensureContext();
+        showToast('Ses efektleri açıldı');
+      } else {
+        showToast('Ses efektleri kapatıldı');
+      }
+    });
+
+    ui.pauseBtn.addEventListener('click', togglePause);
+    ui.resumeGameBtn.addEventListener('click', togglePause);
+    ui.restartFromPauseBtn.addEventListener('click', startGame);
+    ui.playAgainBtn.addEventListener('click', startGame);
+
+    // =========================================================================
+    // 12. MAIN 60 FPS GAME LOOP
+    // =========================================================================
+    let lastTimestamp = performance.now();
+
+    function gameLoop(now) {
+      const rawDt = (now - lastTimestamp) / 1000;
+      lastTimestamp = now;
+      const dt = Math.min(0.05, Math.max(0.001, rawDt));
+
+      processBodyTracking();
+
+      if (state.status === 'PLAYING') {
+        state.time += dt;
+        updateScenery(dt);
+        updatePlayer(dt);
+        updateFishAndCollisions(dt);
+      } else if (state.status === 'START' || state.status === 'GAMEOVER') {
+        state.time += dt * 0.65;
+        updateScenery(dt * 0.65);
+        // Gentle idle bobbing for demo fish on background
+        player.tailPhase += dt * 6;
+        for (const f of otherFish) {
+          f.wavePhase += f.waveFreq * dt * 0.5;
+          f.x += f.vx * dt * 0.45;
+          f.y += Math.cos(f.wavePhase) * 14 * dt;
+          f.tailPhase += dt * 7;
+          if (f.x < -90) f.x = state.width + 90;
+          if (f.x > state.width + 90) f.x = -90;
+        }
+      }
+
+      // Render scene
+      ctx.save();
+      if (state.screenShake > 0) {
+        const sx = (Math.random() - 0.5) * state.screenShake;
+        const sy = (Math.random() - 0.5) * state.screenShake;
+        ctx.translate(sx, sy);
+        state.screenShake = Math.max(0, state.screenShake - dt * 36);
+      }
+
+      drawUnderwaterBackground();
+
+      for (const item of powerupItems) {
+        drawPowerupItem(item);
+      }
+
+      const pRadius = getPlayerRadius();
+      for (const f of otherFish) {
+        drawFishEntity({
+          x: f.x,
+          y: f.y,
+          radius: f.radius,
+          angle: f.angle,
+          facing: f.facing,
+          tailPhase: f.tailPhase,
+          palette: f.palette,
+          isPredator: f.radius > pRadius * 1.08,
+        });
+      }
+
+      // Blink during invulnerability frames
+      const visibleDuringInvuln =
+        state.invulnTimer <= 0 || Math.floor(state.invulnTimer * 14) % 2 === 0;
+
+      if (visibleDuringInvuln) {
+        drawFishEntity({
+          x: player.x,
+          y: player.y,
+          radius: pRadius,
+          angle: player.angle,
+          facing: player.facing,
+          tailPhase: player.tailPhase,
+          palette: {
+            body: '#fbbf24',
+            belly: '#fef3c7',
+            fin: '#f97316',
+            stripe: '#ffffff',
+          },
+          isPlayer: true,
+          biteAnim: player.biteAnim,
+          hasShield: state.powerups.shieldTimer > 0,
+          hasMagnet: state.powerups.magnetTimer > 0,
+          hasSpeed: state.powerups.speedTimer > 0,
+        });
+      }
+
+      drawParticlesAndTexts();
+      ctx.restore();
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    // Initialize & start loop
+    handleResize();
+    populateInitialFish();
+    updateHud();
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>

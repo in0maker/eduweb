@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bip-Bop’u Eğit!</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Çocuk kitaplarına uygun yuvarlak, neşeli tipografi */
+    * {
+      font-family: 'Fredoka', 'Comic Sans MS', cursive, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      background: linear-gradient(180deg, #E0F7FA 0%, #FFFDE7 55%, #E8F5E9 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Yumuşak dokunsal oyun butonları */
+    .game-btn {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    }
+    .game-btn:hover:not(:disabled) {
+      transform: translateY(-3px) scale(1.02);
+      filter: brightness(1.03);
+    }
+    .game-btn:active:not(:disabled) {
+      transform: translateY(3px) scale(0.98);
+    }
+
+    /* Bip-Bop robot animasyonları */
+    @keyframes floatIdle {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-7px) rotate(1.5deg); }
+    }
+    @keyframes dizzyShake {
+      0%, 100% { transform: rotate(0deg) scale(1); }
+      20% { transform: rotate(-10deg) scale(1.05); }
+      40% { transform: rotate(10deg) scale(1.05); }
+      60% { transform: rotate(-8deg) scale(1.03); }
+      80% { transform: rotate(8deg) scale(1.03); }
+    }
+    @keyframes happyHop {
+      0%, 100% { transform: translateY(0) scale(1); }
+      35% { transform: translateY(-16px) scale(1.06); }
+      70% { transform: translateY(-4px) scale(1.02); }
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.78) translateY(10px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .robot-idle { animation: floatIdle 3s ease-in-out infinite; }
+    .robot-dizzy { animation: dizzyShake 0.65s ease-in-out infinite; }
+    .robot-happy { animation: happyHop 0.7s ease-in-out 2; }
+    .card-pop { animation: popIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    /* Hafif bulut süsleri */
+    .cloud-bg {
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(6px);
+    }
+  </style>
+</head>
+<body class="text-slate-800 flex flex-col min-h-screen">
+
+  <!-- Üst Kontrol Çubuğu: Seviyeler, Yıldızlar ve Ses Butonları -->
+  <header class="w-full max-w-5xl mx-auto px-3 sm:px-6 pt-3 pb-2 flex flex-wrap items-center justify-between gap-2">
+    <!-- Oyun Başlığı & Seviye Göstergesi -->
+    <div class="flex items-center gap-2.5 bg-white/90 border-2 border-sky-200 rounded-3xl px-3.5 py-2 shadow-sm">
+      <div class="w-9 h-9 rounded-2xl bg-sky-400 text-white flex items-center justify-center font-bold text-lg shadow-inner">
+        🤖
+      </div>
+      <div>
+        <div class="text-base sm:text-lg font-bold text-sky-900 leading-tight">Bip-Bop’u Eğit!</div>
+        <div id="levelBadge" class="text-xs sm:text-sm font-semibold text-amber-600">Seviye 1 / 5</div>
+      </div>
+    </div>
+
+    <!-- 5 Seviye Noktaları -->
+    <nav aria-label="Seviyeler" id="levelDots" class="flex items-center gap-1.5 sm:gap-2 bg-white/80 border-2 border-slate-200 rounded-3xl px-3 py-2 shadow-sm"></nav>
+
+    <!-- Yıldız Sayacı & Ses Kontrolleri -->
+    <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1.5 bg-amber-100 border-2 border-amber-300 rounded-3xl px-3.5 py-2 shadow-sm">
+        <span class="text-xl" aria-hidden="true">⭐</span>
+        <span id="starCount" class="text-base sm:text-lg font-bold text-amber-800">0</span>
+      </div>
+
+      <button
+        id="replayVoiceBtn"
+        type="button"
+        title="Tekrar Dinle"
+        aria-label="Tekrar Dinle"
+        class="game-btn flex items-center gap-1.5 bg-sky-500 hover:bg-sky-600 text-white font-bold rounded-3xl px-3.5 py-2.5 shadow-[0_4px_0_#0369a1] text-sm sm:text-base"
+      >
+        <span>🔊</span>
+        <span class="hidden sm:inline">Tekrar Dinle</span>
+      </button>
+
+      <button
+        id="muteToggleBtn"
+        type="button"
+        title="Sesi Aç / Kapat"
+        aria-label="Sesi Aç veya Kapat"
+        class="game-btn bg-white hover:bg-slate-50 border-2 border-slate-300 text-slate-700 font-bold rounded-3xl px-3 py-2.5 shadow-[0_4px_0_#cbd5e1] text-base sm:text-lg"
+      >
+        🔔
+      </button>
+    </div>
+  </header>
+
+  <!-- Ana Oyun Sahnesi -->
+  <main class="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 py-2 sm:py-4 flex flex-col justify-between gap-3 sm:gap-4">
+
+    <!-- Üst Alan: Bip-Bop Robot + Konuşma Balonu + Faz Göstergesi -->
+    <section class="cloud-bg border-2 border-white rounded-[2rem] p-3 sm:p-5 shadow-md flex flex-col md:flex-row items-center gap-3 sm:gap-5">
+      <!-- Sevimli Robot SVG İllüstrasyonu -->
+      <div id="robotWrapper" class="robot-idle shrink-0 w-28 h-28 sm:w-36 sm:h-36 flex items-center justify-center relative">
+        <svg id="robotSvg" viewBox="0 0 180 180" class="w-full h-full drop-shadow-md">
+          <!-- Anten -->
+          <line x1="90" y1="28" x2="90" y2="52" stroke="#475569" stroke-width="6" stroke-linecap="round" />
+          <circle id="antennaBulb" cx="90" cy="22" r="11" fill="#FACC15" stroke="#CA8A04" stroke-width="3" />
+          <!-- Gövde -->
+          <rect x="46" y="114" width="88" height="52" rx="22" fill="#38BDF8" stroke="#0284C7" stroke-width="4" />
+          <rect x="66" y="127" width="48" height="24" rx="10" fill="#E0F2FE" />
+          <!-- Göğüsteki mini kalp / ışık -->
+          <circle id="chestLight" cx="90" cy="139" r="8" fill="#4ADE80" />
+          <!-- Kollar -->
+          <path d="M46 130 Q20 135 22 155" fill="none" stroke="#0284C7" stroke-width="8" stroke-linecap="round" />
+          <circle cx="22" cy="157" r="8" fill="#FBBF24" stroke="#D97706" stroke-width="2.5" />
+          <path d="M134 130 Q160 135 158 155" fill="none" stroke="#0284C7" stroke-width="8" stroke-linecap="round" />
+          <circle cx="158" cy="157" r="8" fill="#FBBF24" stroke="#D97706" stroke-width="2.5" />
+          <!-- Kafa -->
+          <rect x="34" y="48" width="112" height="72" rx="30" fill="#7DD3FC" stroke="#0284C7" stroke-width="4" />
+          <!-- Yanak Allıkları -->
+          <ellipse cx="55" cy="92" rx="9" ry="5.5" fill="#FDA4AF" opacity="0.85" />
+          <ellipse cx="125" cy="92" rx="9" ry="5.5" fill="#FDA4AF" opacity="0.85" />
+          <!-- Gözler -->
+          <g id="robotEyes">
+            <circle cx="68" cy="80" r="13" fill="#FFFFFF" stroke="#0F172A" stroke-width="3" />
+            <circle id="leftPupil" cx="69" cy="80" r="6.5" fill="#0F172A" />
+            <circle cx="71.5" cy="77.5" r="2.3" fill="#FFFFFF" />
+
+            <circle cx="112" cy="80" r="13" fill="#FFFFFF" stroke="#0F172A" stroke-width="3" />
+            <circle id="rightPupil" cx="113" cy="80" r="6.5" fill="#0F172A" />
+            <circle cx="115.5" cy="77.5" r="2.3" fill="#FFFFFF" />
+          </g>
+          <!-- Ağız -->
+          <path id="robotMouth" d="M74 99 Q90 110 106 99" fill="none" stroke="#0F172A" stroke-width="4" stroke-linecap="round" />
+        </svg>
+      </div>
+
+      <!-- Konuşma Balonu & Adım Rozeti -->
+      <div class="flex-1 w-full text-center md:text-left">
+        <div class="flex flex-wrap items-center justify-center md:justify-start gap-2 mb-1.5">
+          <span id="phasePill" class="inline-flex items-center gap-1.5 bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold text-xs sm:text-sm px-3 py-1 rounded-full">
+            📚 Öğretme Zamanı
+          </span>
+          <span id="progressText" class="text-xs sm:text-sm font-semibold text-slate-500">
+            Örnek 1 / 4
+          </span>
+        </div>
+
+        <div class="bg-white border-2 border-sky-200 rounded-3xl px-4 py-3 sm:px-5 sm:py-3.5 shadow-sm">
+          <p id="speechBubble" class="text-lg sm:text-2xl font-bold text-slate-800 leading-snug">
+            Merhaba! Ben Bip-Bop. Bana elma ve topu öğretir misin?
+          </p>
+          <p id="conceptHint" class="mt-1 text-xs sm:text-sm font-medium text-emerald-700">
+            💡 İpucu: Bip-Bop önce gösterdiğin örneklerden öğrenir.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Orta Alan: Aktif Kart Sahnesi ve Geri Bildirim -->
+    <section id="stageArea" class="flex-1 bg-white/85 border-2 border-white rounded-[2rem] p-4 sm:p-6 shadow-md flex flex-col items-center justify-center relative min-h-[250px] sm:min-h-[280px]">
+      <!-- Buraya dinamik olarak öğretme kartı, test kartı, hata düzeltme ekranı veya bölüm ödülü gelir -->
+      <div id="dynamicStage" class="w-full flex flex-col items-center justify-center"></div>
+    </section>
+
+    <!-- Alt Alan: Büyük Çocuk Dostu Cevap / Öğretme Butonları -->
+    <section id="controlsArea" class="w-full grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-5 pb-2">
+      <!-- Butonlar JS ile seviye ve aşamaya göre güncellenir -->
+    </section>
+
+  </main>
+
+  <script>
+    /**
+     * "Bip-Bop’u Eğit!" - 6 Yaş Yapay Zeka Eğitimi Oyunu
+     * Akış: Öğret (Teach) -> Test Et (Test) -> Hata Düzelt (Fix Mistake) -> Yıldız Ödülü (Star Reward)
+     */
+
+    // --- Sevimli Vektör İllüstrasyon Üretici (SVG) ---
+    const Illustrations = {
+      redApple: () => `
+        <svg viewBox="0 0 140 140" class="w-28 h-28 sm:w-36 sm:h-36 drop-shadow">
+          <path d="M70 34 Q74 14 92 14 Q90 30 70 34 Z" fill="#4ADE80" stroke="#15803D" stroke-width="3"/>
+          <path d="M70 36 Q68 20 62 15" fill="none" stroke="#78350F" stroke-width="4.5" stroke-linecap="round"/>
+          <path d="M70 40 C42 32 22 54 28 86 C33 112 54 124 70 116 C86 124 107 112 112 86 C118 54 98 32 70 40 Z" fill="#EF4444" stroke="#B91C1C" stroke-width="4"/>
+          <ellipse cx="48" cy="68" rx="7" ry="14" transform="rotate(-18 48 68)" fill="#FCA5A5" opacity="0.7"/>
+        </svg>
+      `,
+      greenApple: () => `
+        <svg viewBox="0 0 140 140" class="w-28 h-28 sm:w-36 sm:h-36 drop-shadow">
+          <path d="M70 34 Q74 14 92 14 Q90 30 70 34 Z" fill="#86EFAC" stroke="#15803D" stroke-width="3"/>
+          <path d="M70 36 Q68 20 62 15" fill="none" stroke="#78350F" stroke-width="4.5" stroke-linecap="round"/>
+          <path d="M70 40 C42 32 22 54 28 86 C33 112 54 124 70 116 C86 124 107 112 112 86 C118 54 98 32 70 40 Z" fill="#22C55E" stroke="#15803D" stroke-width="4"/>
+          <ellipse cx="48" cy="68" rx="7" ry="14" transform="rotate(-18 48 68)" fill="#BBF7D0" opacity="0.75"/>
+        </svg>
+      `,
+      yellowApple: () => `
+        <svg viewBox="0 0 140 140" class="w-28 h-28 sm:w-36 sm:h-36 drop-shadow">
+          <path d="M70 34 Q74 14 92 14 Q90 30 70 34 Z" fill="#4ADE80" stroke="#15803D" stroke-width="3"/>
+          <path d="M70 36 Q68 20 62 15" fill="none" stroke="#78350F" stroke-width="4.5" stroke-linecap="round"/>
+          <path d="M70 40 C42 32 22 54 28 86 C33 112 54 124 70 116 C86 124 107 112 112 86 C118 54 98 32 70 40 Z" fill="#FACC15" stroke="#CA8A04" stroke-width="4"/>
+          <ellipse cx="48" cy="68" rx="7" ry="14" transform="rotate(-18 48 68)" fill="#FEF08A" opacity="0.8"/>
+        </svg>
+      `,
+      ball: () => `
+        <svg viewBox="0 0 140 140" class="w-28 h-28 sm:w-36 sm:h-36 drop-shadow">
+          <circle cx="70" cy="72" r="46" fill="#3B82F6" stroke="#1D4ED8" stroke-width="4"/>
+          <path d="M27 58 Q70 76 113 58" fill="none" stroke="#FDE047" stroke-width="7" stroke-linecap="round"/>
+          <path d="M32 92 Q70 74 108 92" fill="none" stroke="#F97316" stroke-width="7" stroke-linecap="round"/>
+          <circle cx="52" cy="48" r="8" fill="#93C5FD" opacity="0.7"/>
+        </svg>
+      `,
+      cat: () => `
+        <svg viewBox="0 0 140 140" class="w-28 h-28 sm:w-36 sm:h-36 drop-shadow">
+          <!-- Kulaklar -->
+          <polygon points="32,62 24,24 58,44" fill="#FB923C" stroke="#C2410C" stroke-width="3.5" stroke-linejoin="round"/>
+          <polygon points="108,62 116,24 82,44" fill="#FB923C" stroke="#C2410C" stroke-width="3.5" stroke-linejoin="round"/>
+          <polygon points="35,55 30,33 51,45" fill="#FDBA74"/>
+          <polygon points="105,55 110,33 89,45" fill="#FDBA74"/>
+          <!-- Kafa -->
+          <ellipse cx="70" cy="78" rx="44" ry="36" fill="#FB923C" stroke="#C2410C" stroke-width="4"/>
+          <!-- Gözler -->
+          <ellipse cx="53" cy="74" rx="8" ry="10" fill="#1E293B"/>
+          <circle cx="55.5" cy="71" r="3" fill="#FFFFFF"/>
+          <ellipse cx="87" cy="74" rx="8" ry="10" fill="#1E293B"/>
+          <circle cx="89.5" cy="71" r="3" fill="#FFFFFF"/>
+          <!-- Burun ve Ağız -->
+          <polygon points="65,84 75,84 70,91" fill="#F43F5E"/>
+          <path d="M60 95 Q65 102 70 94 Q75 102 80 95" fill="none" stroke="#7C2D12" stroke-width="3" stroke-linecap="round"/>
+          <!-- Bıyıklar -->
+          <line x1="22" y1="78" x2="42" y2="82" stroke="#7C2D12" stroke-width="2.5" stroke-linecap="round"/>
+          <line x1="22" y1="90" x2="42" y2="88" stroke="#7C2D12" stroke-width="2.5" stroke-linecap="round"/>
+          <line x1="118" y1="78" x2="98" y2="82" stroke="#7C2D12" stroke-width="2.5" stroke-linecap="round"/>
+          <line x1="118" y1="90" x2="98" y2="88" stroke="#7C2D12" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+      `,
+      sunglassesCat: () => `
+        <svg viewBox="0 0 140 140" class="w-28 h-28 sm:w-36 sm:h-36 drop-shadow">
+          <polygon points="32,62 24,24 58,44" fill="#FB923C" stroke="#C2410C" stroke-width="3.5" stroke-linejoin="round"/>
+          <polygon points="108,62 116,24 82,44" fill="#FB923C" stroke="#C2410C" stroke-width="3.5" stroke-linejoin="round"/>
+          <ellipse cx="70" cy="78" rx="44" ry="36" fill="#FB923C" stroke="#C2410C" stroke-width="4"/>
+          <!-- Havalı Güneş Gözlüğü -->
+          <rect x="36" y="62" width="30" height="22" rx="7" fill="#0F172A" stroke="#FACC15" stroke-width="2.5"/>
+          <rect x="74" y="62" width="30" height="22" rx="7" fill="#0F172A" stroke="#FACC15" stroke-width="2.5"/>
+          <line x1="66" y1="70" x2="74" y2="70" stroke="#FACC15" stroke-width="3"/>
+          <line x1="42" y1="67" x2="50" y2="78" stroke="#38BDF8" stroke-width="2.5" opacity="0.8"/>
+          <line x1="80" y1="67" x2="88" y2="78" stroke="#38BDF8" stroke-width="2.5" opacity="0.8"/>
+          <!-- Burun ve Gülüş -->
+          <polygon points="65,88 75,88 70,94" fill="#F43F5E"/>
+          <path d="M58 99 Q70 109 82 99" fill="none" stroke="#7C2D12" stroke-width="3.5" stroke-linecap="round"/>
+        </svg>
+      `,
+      dog: () => `
+        <svg viewBox="0 0 140 140" class="w-28 h-28 sm:w-36 sm:h-36 drop-shadow">
+          <!-- Sarkık Kulaklar -->
+          <ellipse cx="30" cy="76" rx="14" ry="26" transform="rotate(14 30 76)" fill="#92400E" stroke="#451A03" stroke-width="3.5"/>
+          <ellipse cx="110" cy="76" rx="14" ry="26" transform="rotate(-14 110 76)" fill="#92400E" stroke="#451A03" stroke-width="3.5"/>
+          <!-- Kafa -->
+          <ellipse cx="70" cy="76" rx="40" ry="36" fill="#D97706" stroke="#78350F" stroke-width="4"/>
+          <!-- Gözler -->
+          <circle cx="54" cy="68" r="7" fill="#1E293B"/>
+          <circle cx="56.5" cy="65.5" r="2.5" fill="#FFFFFF"/>
+          <circle cx="86" cy="68" r="7" fill="#1E293B"/>
+          <circle cx="88.5" cy="65.5" r="2.5" fill="#FFFFFF"/>
+          <!-- Burun ve Dil -->
+          <ellipse cx="70" cy="82" rx="10" ry="7" fill="#1E293B"/>
+          <path d="M62 93 Q70 112 78 93 Z" fill="#FB7185" stroke="#E11D48" stroke-width="2.5"/>
+          <path d="M56 92 Q70 100 84 92" fill="none" stroke="#78350F" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+      `,
+      bottle: () => `
+        <svg viewBox="0 0 140 140" class="w-28 h-28 sm:w-36 sm:h-36 drop-shadow">
+          <!-- Kapak -->
+          <rect x="56" y="16" width="28" height="14" rx="4" fill="#38BDF8" stroke="#0284C7" stroke-width="3"/>
+          <!-- Boyun -->
+          <rect x="60" y="30" width="20" height="16" fill="#BAE6FD" stroke="#0284C7" stroke-width="3"/>
+          <!-- Gövde -->
+          <rect x="42" y="46" width="56" height="74" rx="16" fill="#E0F2FE" stroke="#0284C7" stroke-width="4"/>
+          <!-- Geri Dönüşüm Etiketi -->
+          <rect x="46" y="68" width="48" height="28" rx="6" fill="#22C55E" opacity="0.88"/>
+          <text x="70" y="87" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="bold">♻️</text>
+        </svg>
+      `,
+      bananaPeel: () => `
+        <svg viewBox="0 0 140 140" class="w-28 h-28 sm:w-36 sm:h-36 drop-shadow">
+          <!-- Muz Kabuğu -->
+          <path d="M70 42 L54 92 Q70 84 86 92 Z" fill="#FACC15" stroke="#CA8A04" stroke-width="3.5" stroke-linejoin="round"/>
+          <path d="M54 92 Q32 104 28 118" fill="none" stroke="#EAB308" stroke-width="8" stroke-linecap="round"/>
+          <path d="M86 92 Q108 104 112 118" fill="none" stroke="#EAB308" stroke-width="8" stroke-linecap="round"/>
+          <path d="M70 88 L70 116" fill="none" stroke="#CA8A04" stroke-width="7" stroke-linecap="round"/>
+          <circle cx="70" cy="36" r="5" fill="#78350F"/>
+        </svg>
+      `,
+      newspaper: () => `
+        <svg viewBox="0 0 140 140" class="w-28 h-28 sm:w-36 sm:h-36 drop-shadow">
+          <rect x="28" y="32" width="84" height="76" rx="10" fill="#F8FAFC" stroke="#64748B" stroke-width="4"/>
+          <rect x="38" y="44" width="38" height="22" rx="4" fill="#CBD5E1"/>
+          <line x1="82" y1="48" x2="100" y2="48" stroke="#94A3B8" stroke-width="4" stroke-linecap="round"/>
+          <line x1="82" y1="60" x2="100" y2="60" stroke="#94A3B8" stroke-width="4" stroke-linecap="round"/>
+          <line x1="38" y1="78" x2="100" y2="78" stroke="#94A3B8" stroke-width="4" stroke-linecap="round"/>
+          <line x1="38" y1="90" x2="86" y2="90" stroke="#94A3B8" stroke-width="4" stroke-linecap="round"/>
+        </svg>
+      `,
+      coreTrash: () => `
+        <svg viewBox="0 0 140 140" class="w-28 h-28 sm:w-36 sm:h-36 drop-shadow">
+          <!-- Isırılmış Elma Koçanı (Çöp) -->
+          <path d="M70 32 Q74 14 90 15 Q88 29 70 32 Z" fill="#4ADE80" stroke="#15803D" stroke-width="3"/>
+          <path d="M70 34 L68 20" stroke="#78350F" stroke-width="4" stroke-linecap="round"/>
+          <path d="M46 38 Q70 50 94 38 Q82 70 94 102 Q70 90 46 102 Q58 70 46 38 Z" fill="#FDE047" stroke="#CA8A04" stroke-width="3.5" stroke-linejoin="round"/>
+          <circle cx="67" cy="64" r="3" fill="#78350F"/>
+          <circle cx="74" cy="74" r="3" fill="#78350F"/>
+        </svg>
+      `
+    };
+
+    // --- 5 Adımlı Oyun Verisi ---
+    const LEVELS = [
+      {
+        id: 1,
+        title: "Elma & Top",
+        concept: "💡 Bip-Bop gösterdiğin örneklerden öğrenir.",
+        introVoice: "Harika! İlk seviyede Bip-Bop'a elma ve topu öğreteceğiz. Kartlara basıp sepetine gönder!",
+        catA: { key: "apple", label: "Elma", emoji: "🍎", colorClass: "bg-rose-500 hover:bg-rose-600 shadow-[0_6px_0_#be123c] text-white" },
+        catB: { key: "ball", label: "Top", emoji: "⚽", colorClass: "bg-blue-500 hover:bg-blue-600 shadow-[0_6px_0_#1d4ed8] text-white" },
+        teachItems: [
+          { name: "Kırmızı Elma", category: "apple", art: Illustrations.redApple },
+          { name: "Renkli Top", category: "ball", art: Illustrations.ball },
+          { name: "Kırmızı Elma", category: "apple", art: Illustrations.redApple },
+          { name: "Renkli Top", category: "ball", art: Illustrations.ball }
+        ],
+        testItems: [
+          { name: "Yeni Elma", category: "apple", art: Illustrations.redApple },
+          { name: "Yeni Top", category: "ball", art: Illustrations.ball },
+          { name: "Elma mı?", category: "apple", art: Illustrations.redApple }
+        ]
+      },
+      {
+        id: 2,
+        title: "Hata Düzelt",
+        concept: "💡 Robotlar bazen hata yapar! Doğrusunu göstermek çok önemlidir.",
+        introVoice: "Şimdi sıra kedi ve köpekte! Bip-Bop'u test edelim. Yanılırsa hemen doğrusunu öğretelim!",
+        catA: { key: "cat", label: "Kedi", emoji: "🐱", colorClass: "bg-orange-500 hover:bg-orange-600 shadow-[0_6px_0_#c2410c] text-white" },
+        catB: { key: "dog", label: "Köpek", emoji: "🐶", colorClass: "bg-amber-600 hover:bg-amber-700 shadow-[0_6px_0_#78350f] text-white" },
+        teachItems: [
+          { name: "Minik Kedi", category: "cat", art: Illustrations.cat },
+          { name: "Sevimli Köpek", category: "dog", art: Illustrations.dog },
+          { name: "Miyav Kedi", category: "cat", art: Illustrations.cat }
+        ],
+        testItems: [
+          // İlk testte kasıtlı komik hata yaptırıyoruz ki çocuk düzeltsin!
+          { name: "Sarkık Kulaklı Köpek", category: "dog", art: Illustrations.dog, forceWrongGuess: "cat" },
+          { name: "Turuncu Kedi", category: "cat", art: Illustrations.cat },
+          { name: "Mutlu Köpek", category: "dog", art: Illustrations.dog }
+        ]
+      },
+      {
+        id: 3,
+        title: "Renkli Elmalar",
+        concept: "💡 Sadece tek renk örnek verirsek robot farklı renklerde şaşırabilir!",
+        introVoice: "Dikkat! Bip-Bop'a sadece kırmızı elmalar öğrettik. Bakalım yeşil ve sarı elmalarda ne yapacak?",
+        catA: { key: "apple", label: "Elma", emoji: "🍏", colorClass: "bg-emerald-500 hover:bg-emerald-600 shadow-[0_6px_0_#047857] text-white" },
+        catB: { key: "ball", label: "Top Değil", emoji: "🚫", colorClass: "bg-slate-500 hover:bg-slate-600 shadow-[0_6px_0_#334155] text-white" },
+        teachItems: [
+          { name: "Kırmızı Elma", category: "apple", art: Illustrations.redApple },
+          { name: "Kırmızı Elma", category: "apple", art: Illustrations.redApple },
+          { name: "Çizgili Top", category: "ball", art: Illustrations.ball }
+        ],
+        testItems: [
+          // Yeşil elmada şaşırıp "Top Değil" diyecek, çocuk "Elma" diyerek öğretecek!
+          { name: "Yeşil Elma", category: "apple", art: Illustrations.greenApple, forceWrongGuess: "ball" },
+          { name: "Sarı Elma", category: "apple", art: Illustrations.yellowApple },
+          { name: "Yeşil Elma", category: "apple", art: Illustrations.greenApple }
+        ]
+      },
+      {
+        id: 4,
+        title: "Gözlüklü Kedi",
+        concept: "💡 Gözlük taksa da kedi yine kedidir! Şaşırtmacalı örnekler çok işe yarar.",
+        introVoice: "Havalı bir kedi geldi! Güneş gözlüklü kediyi Bip-Bop tanıyabilecek mi bakalım?",
+        catA: { key: "cat", label: "Kedi", emoji: "🕶️", colorClass: "bg-purple-500 hover:bg-purple-600 shadow-[0_6px_0_#6d28d9] text-white" },
+        catB: { key: "dog", label: "Köpek", emoji: "🐶", colorClass: "bg-amber-600 hover:bg-amber-700 shadow-[0_6px_0_#78350f] text-white" },
+        teachItems: [
+          { name: "Normal Kedi", category: "cat", art: Illustrations.cat },
+          { name: "Sevimli Köpek", category: "dog", art: Illustrations.dog }
+        ],
+        testItems: [
+          { name: "Gözlüklü Kedi", category: "cat", art: Illustrations.sunglassesCat, forceWrongGuess: "dog" },
+          { name: "Gözlüklü Kedi", category: "cat", art: Illustrations.sunglassesCat },
+          { name: "Köpek Dostu", category: "dog", art: Illustrations.dog }
+        ]
+      },
+      {
+        id: 5,
+        title: "Geri Dönüşüm",
+        concept: "💡 Öğrendiklerimizle dünyamızı koruyabiliriz. Süpersin öğretmen!",
+        introVoice: "Son seviye! Parktaki şişe ve gazete geri dönüşüme, kabuk ve koçan çöpe! Bip-Bop'u eğitelim!",
+        catA: { key: "recycle", label: "Geri Dönüşüm", emoji: "♻️", colorClass: "bg-green-500 hover:bg-green-600 shadow-[0_6px_0_#15803d] text-white" },
+        catB: { key: "trash", label: "Çöp", emoji: "🗑️", colorClass: "bg-rose-500 hover:bg-rose-600 shadow-[0_6px_0_#be123c] text-white" },
+        teachItems: [
+          { name: "Plastik Şişe", category: "recycle", art: Illustrations.bottle },
+          { name: "Muz Kabuğu", category: "trash", art: Illustrations.bananaPeel },
+          { name: "Gazete Kağıdı", category: "recycle", art: Illustrations.newspaper }
+        ],
+        testItems: [
+          { name: "Elma Koçanı", category: "trash", art: Illustrations.coreTrash, forceWrongGuess: "recycle" },
+          { name: "Geri Dönüşüm Şişesi", category: "recycle", art: Illustrations.bottle },
+          { name: "Muz Kabuğu", category: "trash", art: Illustrations.bananaPeel }
+        ]
+      }
+    ];
+
+    // --- Oyun Durumu ---
+    const state = {
+      levelIndex: 0,
+      phase: "teach", // "teach" | "test" | "fix" | "reward"
+      itemIndex: 0,
+      stars: 0,
+      completedLevels: new Set(),
+      muted: false,
+      lastSpoken: "",
+      currentGuess: null
+    };
+
+    // --- DOM Elemanları ---
+    const el = {
+      levelBadge: document.getElementById("levelBadge"),
+      levelDots: document.getElementById("levelDots"),
+      starCount: document.getElementById("starCount"),
+      replayVoiceBtn: document.getElementById("replayVoiceBtn"),
+      muteToggleBtn: document.getElementById("muteToggleBtn"),
+      robotWrapper: document.getElementById("robotWrapper"),
+      robotMouth: document.getElementById("robotMouth"),
+      chestLight: document.getElementById("chestLight"),
+      antennaBulb: document.getElementById("antennaBulb"),
+      phasePill: document.getElementById("phasePill"),
+      progressText: document.getElementById("progressText"),
+      speechBubble: document.getElementById("speechBubble"),
+      conceptHint: document.getElementById("conceptHint"),
+      dynamicStage: document.getElementById("dynamicStage"),
+      controlsArea: document.getElementById("controlsArea")
+    };
+
+    // --- Web Speech API Türkçe Seslendirme ---
+    function speak(text) {
+      state.lastSpoken = text;
+      if (state.muted) return;
+      if (!("speechSynthesis" in window)) return;
+
+      try {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = "tr-TR";
+        utterance.rate = 0.96; // 6 yaş için net ve anlaşılır hız
+        utterance.pitch = 1.12; // Neşeli, dost canlısı ton
+
+        const voices = window.speechSynthesis.getVoices();
+        const trVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("tr"));
+        if (trVoice) utterance.voice = trVoice;
+
+        window.speechSynthesis.speak(utterance);
+      } catch (err) {
+        // Ses desteği olmayan ortamlarda sessizce devam et
+      }
+    }
+
+    // --- Robot Duygu Durumları ---
+    function setRobotMood(mood) {
+      el.robotWrapper.classList.remove("robot-idle", "robot-dizzy", "robot-happy");
+      if (mood === "happy") {
+        el.robotWrapper.classList.add("robot-happy");
+        el.robotMouth.setAttribute("d", "M72 96 Q90 114 108 96");
+        el.chestLight.setAttribute("fill", "#4ADE80");
+        el.antennaBulb.setAttribute("fill", "#4ADE80");
+      } else if (mood === "dizzy") {
+        el.robotWrapper.classList.add("robot-dizzy");
+        el.robotMouth.setAttribute("d", "M74 105 Q82 97 90 105 Q98 113 106 105");
+        el.chestLight.setAttribute("fill", "#FB7185");
+        el.antennaBulb.setAttribute("fill", "#FB7185");
+      } else {
+        el.robotWrapper.classList.add("robot-idle");
+        el.robotMouth.setAttribute("d", "M74 99 Q90 110 106 99");
+        el.chestLight.setAttribute("fill", "#38BDF8");
+        el.antennaBulb.setAttribute("fill", "#FACC15");
+      }
+    }
+
+    // --- Seviye Noktalarını Çiz ---
+    function renderLevelDots() {
+      el.levelDots.innerHTML = "";
+      LEVELS.forEach((lvl, idx) => {
+        const isCurrent = idx === state.levelIndex;
+        const isDone = state.completedLevels.has(idx);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.title = `Seviye ${lvl.id}: ${lvl.title}`;
+        btn.ariaLabel = `Seviye ${lvl.id}`;
+        btn.className = `game-btn w-8 h-8 sm:w-9 sm:h-9 rounded-full font-bold text-xs sm:text-sm flex items-center justify-center border-2 ${
+          isCurrent
+            ? "bg-amber-400 border-amber-600 text-slate-900 scale-110"
+            : isDone
+            ? "bg-emerald-400 border-emerald-600 text-white"
+            : "bg-slate-100 border-slate-300 text-slate-500"
+        }`;
+        btn.textContent = isDone && !isCurrent ? "✓" : lvl.id;
+        btn.addEventListener("click", () => startLevel(idx, true));
+        el.levelDots.appendChild(btn);
+      });
+    }
+
+    // --- Seviyeyi Başlat ---
+    function startLevel(idx, announce = true) {
+      state.levelIndex = idx;
+      state.phase = "teach";
+      state.itemIndex = 0;
+      state.currentGuess = null;
+      setRobotMood("idle");
+      renderLevelDots();
+      renderStage();
+
+      if (announce) {
+        const lvl = LEVELS[state.levelIndex];
+        speak(`${lvl.introVoice} Bu ${lvl.teachItems[0].name} nerede?`);
+      }
+    }
+
+    // --- Ana Ekran ve Butonları Güncelle ---
+    function renderStage() {
+      const lvl = LEVELS[state.levelIndex];
+      el.levelBadge.textContent = `Seviye ${lvl.id}: ${lvl.title}`;
+      el.starCount.textContent = state.stars;
+      el.conceptHint.textContent = lvl.concept;
+
+      // ÖDÜL EKRANI
+      if (state.phase === "reward") {
+        setRobotMood("happy");
+        state.completedLevels.add(state.levelIndex);
+        renderLevelDots();
+
+        el.phasePill.className = "inline-flex items-center gap-1.5 bg-amber-100 text-amber-800 border border-amber-300 font-bold text-xs sm:text-sm px-3 py-1 rounded-full";
+        el.phasePill.textContent = "🏆 Seviye Tamamlandı";
+        el.progressText.textContent = "Harika iş!";
+        el.speechBubble.textContent = `Yaşasın! ${lvl.title} bölümünü tamamladın ve bir yıldız kazandın!`;
+
+        const isLastLevel = state.levelIndex === LEVELS.length - 1;
+        el.dynamicStage.innerHTML = `
+          <div class="card-pop text-center py-2">
+            <div class="text-6xl sm:text-7xl mb-2">🌟</div>
+            <h2 class="text-2xl sm:text-3xl font-bold text-amber-600 mb-1">
+              ${isLastLevel ? "Süper Yapay Zeka Öğretmeni!" : "Yıldız Kazandın!"}
+            </h2>
+            <p class="text-base sm:text-lg text-slate-600 max-w-md mx-auto">
+              ${
+                isLastLevel
+                  ? "Bip-Bop'a bütün seviyelerde harika yardım ettin. Artık gerçek bir öğretmensin!"
+                  : "Bip-Bop senin sayende çok daha iyi öğrendi. Yeni maceraya hazır mısın?"
+              }
+            </p>
+          </div>
+        `;
+
+        el.controlsArea.className = "w-full flex justify-center pb-2";
+        if (!isLastLevel) {
+          el.controlsArea.innerHTML = `
+            <button
+              id="nextLevelBtn"
+              type="button"
+              class="game-btn w-full sm:w-auto min-w-[260px] bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xl sm:text-2xl px-8 py-4 rounded-3xl shadow-[0_6px_0_#047857] flex items-center justify-center gap-3"
+            >
+              <span>Sonraki Seviye</span>
+              <span>➡️</span>
+            </button>
+          `;
+          document.getElementById("nextLevelBtn").addEventListener("click", () => {
+            startLevel(state.levelIndex + 1, true);
+          });
+        } else {
+          el.controlsArea.innerHTML = `
+            <button
+              id="restartAllBtn"
+              type="button"
+              class="game-btn w-full sm:w-auto min-w-[260px] bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold text-xl sm:text-2xl px-8 py-4 rounded-3xl shadow-[0_6px_0_#b45309] flex items-center justify-center gap-3"
+            >
+              <span>Baştan Oyna</span>
+              <span>🔄</span>
+            </button>
+          `;
+          document.getElementById("restartAllBtn").addEventListener("click", () => {
+            state.stars = 0;
+            state.completedLevels.clear();
+            startLevel(0, true);
+          });
+        }
+        return;
+      }
+
+      // ÖĞRETME AŞAMASI (TEACH)
+      if (state.phase === "teach") {
+        const item = lvl.teachItems[state.itemIndex];
+        el.phasePill.className = "inline-flex items-center gap-1.5 bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold text-xs sm:text-sm px-3 py-1 rounded-full";
+        el.phasePill.textContent = "📚 Öğretme Zamanı";
+        el.progressText.textContent = `Örnek ${state.itemIndex + 1} / ${lvl.teachItems.length}`;
+        el.speechBubble.textContent = `Bu "${item.name}". Hangi gruba giriyor? Dokun ve Bip-Bop'a öğret!`;
+
+        el.dynamicStage.innerHTML = `
+          <div class="card-pop flex flex-col items-center">
+            <div class="bg-sky-50 border-4 border-dashed border-sky-200 rounded-[2rem] p-4 sm:p-6 mb-2">
+              ${item.art()}
+            </div>
+            <span class="text-lg sm:text-xl font-bold text-slate-700">${item.name}</span>
+          </div>
+        `;
+
+        renderCategoryButtons((chosenKey) => {
+          const isCorrect = chosenKey === item.category;
+          const chosenCat = chosenKey === lvl.catA.key ? lvl.catA : lvl.catB;
+          const rightCat = item.category === lvl.catA.key ? lvl.catA : lvl.catB;
+
+          if (isCorrect) {
+            setRobotMood("happy");
+            const msg = `Bip! ${item.name}, ${chosenCat.label} grubuna gitti. Öğrendim!`;
+            el.speechBubble.textContent = msg;
+            speak(msg);
+
+            disableControlButtons();
+            setTimeout(() => {
+              state.itemIndex++;
+              if (state.itemIndex >= lvl.teachItems.length) {
+                state.phase = "test";
+                state.itemIndex = 0;
+                setRobotMood("idle");
+                const testMsg = "Harika örnekler! Şimdi sıra bende. Bakalım doğru tahmin edebilecek miyim?";
+                speak(testMsg);
+              } else {
+                setRobotMood("idle");
+                const nextItem = lvl.teachItems[state.itemIndex];
+                speak(`Sırada ${nextItem.name} var. Nereye koyalım?`);
+              }
+              renderStage();
+            }, 1150);
+          } else {
+            setRobotMood("dizzy");
+            const msg = `Hımm, sanırım bu ${rightCat.label} olmalı! Tekrar ${rightCat.label} butonuna basalım.`;
+            el.speechBubble.textContent = msg;
+            speak(msg);
+          }
+        });
+        return;
+      }
+
+      // TEST AŞAMASI (TEST) - Bip-Bop tahmin eder
+      if (state.phase === "test") {
+        const item = lvl.testItems[state.itemIndex];
+        const guessedKey = item.forceWrongGuess ? item.forceWrongGuess : item.category;
+        state.currentGuess = guessedKey;
+        const guessedCat = guessedKey === lvl.catA.key ? lvl.catA : lvl.catB;
+
+        setRobotMood(item.forceWrongGuess ? "dizzy" : "idle");
+        el.phasePill.className = "inline-flex items-center gap-1.5 bg-amber-100 text-amber-900 border border-amber-300 font-bold text-xs sm:text-sm px-3 py-1 rounded-full";
+        el.phasePill.textContent = "🧪 Test Zamanı";
+        el.progressText.textContent = `Test ${state.itemIndex + 1} / ${lvl.testItems.length}`;
+
+        const guessText = `Bip-bop! Bence bu "${guessedCat.label}"! Doğru mu bildim?`;
+        el.speechBubble.textContent = guessText;
+
+        el.dynamicStage.innerHTML = `
+          <div class="card-pop flex flex-col items-center">
+            <div class="bg-amber-50 border-4 border-amber-200 rounded-[2rem] p-4 sm:p-6 mb-2">
+              ${item.art()}
+            </div>
+            <div class="inline-flex items-center gap-2 bg-slate-900 text-white font-bold text-base sm:text-xl px-4 py-1.5 rounded-full shadow">
+              <span>Bip-Bop Diyor ki:</span>
+              <span class="text-amber-300">${guessedCat.emoji} ${guessedCat.label}</span>
+            </div>
+          </div>
+        `;
+
+        el.controlsArea.className = "w-full grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-5 pb-2";
+        el.controlsArea.innerHTML = `
+          <button
+            id="yesBtn"
+            type="button"
+            class="game-btn bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xl sm:text-2xl py-4 sm:py-5 px-6 rounded-3xl shadow-[0_6px_0_#047857] flex items-center justify-center gap-3"
+          >
+            <span class="text-2xl sm:text-3xl">👍</span>
+            <span>Evet, Doğru!</span>
+          </button>
+          <button
+            id="noBtn"
+            type="button"
+            class="game-btn bg-rose-500 hover:bg-rose-600 text-white font-bold text-xl sm:text-2xl py-4 sm:py-5 px-6 rounded-3xl shadow-[0_6px_0_#be123c] flex items-center justify-center gap-3"
+          >
+            <span class="text-2xl sm:text-3xl">🙈</span>
+            <span>Hayır, Yanlış!</span>
+          </button>
+        `;
+
+        document.getElementById("yesBtn").addEventListener("click", () => {
+          const actuallyRight = guessedKey === item.category;
+          if (actuallyRight) {
+            setRobotMood("happy");
+            const okMsg = "Yaşasın! Senin sayende doğru bildim!";
+            el.speechBubble.textContent = okMsg;
+            speak(okMsg);
+            disableControlButtons();
+            setTimeout(() => advanceTestOrReward(), 1100);
+          } else {
+            // Robot yanlış bilmiş ama çocuk "Evet" demiş -> nazikçe hata düzeltmeye yönlendir
+            setRobotMood("dizzy");
+            const oopsMsg = `Ayy! İyi bak! Bu aslında "${item.name}". Hata yaptım, gel düzeltelim!`;
+            el.speechBubble.textContent = oopsMsg;
+            speak(oopsMsg);
+            disableControlButtons();
+            setTimeout(() => {
+              state.phase = "fix";
+              renderStage();
+            }, 1200);
+          }
+        });
+
+        document.getElementById("noBtn").addEventListener("click", () => {
+          const actuallyWrong = guessedKey !== item.category;
+          if (actuallyWrong) {
+            setRobotMood("dizzy");
+            const fixPrompt = `Haklısın, şaşırdım! Bu "${item.name}". Hangi gruba ait olduğunu gösterir misin?`;
+            el.speechBubble.textContent = fixPrompt;
+            speak(fixPrompt);
+            state.phase = "fix";
+            renderStage();
+          } else {
+            // Robot doğru bilmiş ama çocuk "Hayır" demiş
+            setRobotMood("idle");
+            const checkMsg = `Hmm, bence bu gerçekten ${guessedCat.label}! Tekrar bakalım mı?`;
+            el.speechBubble.textContent = checkMsg;
+            speak(checkMsg);
+          }
+        });
+        return;
+      }
+
+      // HATA DÜZELTME AŞAMASI (FIX MISTAKE)
+      if (state.phase === "fix") {
+        const item = lvl.testItems[state.itemIndex];
+        const rightCat = item.category === lvl.catA.key ? lvl.catA : lvl.catB;
+
+        setRobotMood("dizzy");
+        el.phasePill.className = "inline-flex items-center gap-1.5 bg-rose-100 text-rose-800 border border-rose-300 font-bold text-xs sm:text-sm px-3 py-1 rounded-full";
+        el.phasePill.textContent = "🛠️ Hata Düzeltme";
+        el.progressText.textContent = `Öğretmen Desteği`;
+        el.speechBubble.textContent = `Hata yaptım! "${item.name}" sence hangisi? Doğru butona bas!`;
+
+        el.dynamicStage.innerHTML = `
+          <div class="card-pop flex flex-col items-center">
+            <div class="bg-rose-50 border-4 border-dashed border-rose-300 rounded-[2rem] p-4 sm:p-6 mb-2">
+              ${item.art()}
+            </div>
+            <span class="text-base sm:text-lg font-bold text-rose-700 bg-rose-100 px-4 py-1 rounded-full">
+              Bip-Bop'a doğrusunu göster!
+            </span>
+          </div>
+        `;
+
+        renderCategoryButtons((chosenKey) => {
+          if (chosenKey === item.category) {
+            setRobotMood("happy");
+            const learnedMsg = `Aaah, şimdi anladım! Bu ${rightCat.label}. Hata düzeltildi!`;
+            el.speechBubble.textContent = learnedMsg;
+            speak(learnedMsg);
+            disableControlButtons();
+            setTimeout(() => {
+              state.phase = "test";
+              advanceTestOrReward();
+            }, 1250);
+          } else {
+            setRobotMood("dizzy");
+            const tryAgain = `Bu değil gibi! Dikkatlice bakalım ve doğru grubu seçelim.`;
+            el.speechBubble.textContent = tryAgain;
+            speak(tryAgain);
+          }
+        });
+      }
+    }
+
+    // --- İki Büyük Kategori Butonunu Çiz ---
+    function renderCategoryButtons(onSelect) {
+      const lvl = LEVELS[state.levelIndex];
+      el.controlsArea.className = "w-full grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-5 pb-2";
+      el.controlsArea.innerHTML = `
+        <button
+          id="catABtn"
+          type="button"
+          class="game-btn ${lvl.catA.colorClass} font-bold text-xl sm:text-2xl py-4 sm:py-5 px-6 rounded-3xl flex items-center justify-center gap-3"
+        >
+          <span class="text-2xl sm:text-3xl">${lvl.catA.emoji}</span>
+          <span>${lvl.catA.label}</span>
+        </button>
+        <button
+          id="catBBtn"
+          type="button"
+          class="game-btn ${lvl.catB.colorClass} font-bold text-xl sm:text-2xl py-4 sm:py-5 px-6 rounded-3xl flex items-center justify-center gap-3"
+        >
+          <span class="text-2xl sm:text-3xl">${lvl.catB.emoji}</span>
+          <span>${lvl.catB.label}</span>
+        </button>
+      `;
+
+      document.getElementById("catABtn").addEventListener("click", () => onSelect(lvl.catA.key));
+      document.getElementById("catBBtn").addEventListener("click", () => onSelect(lvl.catB.key));
+    }
+
+    function disableControlButtons() {
+      el.controlsArea.querySelectorAll("button").forEach((b) => {
+        b.disabled = true;
+        b.classList.add("opacity-60", "cursor-not-allowed");
+      });
+    }
+
+    function advanceTestOrReward() {
+      const lvl = LEVELS[state.levelIndex];
+      state.itemIndex++;
+      if (state.itemIndex >= lvl.testItems.length) {
+        if (!state.completedLevels.has(state.levelIndex)) {
+          state.stars += 1;
+        }
+        state.phase = "reward";
+        renderStage();
+        speak(`Harika! ${lvl.title} bölümünü tamamladın ve bir yıldız kazandın!`);
+      } else {
+        state.phase = "test";
+        renderStage();
+        const nextTest = lvl.testItems[state.itemIndex];
+        const nextGuessKey = nextTest.forceWrongGuess ? nextTest.forceWrongGuess : nextTest.category;
+        const nextGuessCat = nextGuessKey === lvl.catA.key ? lvl.catA : lvl.catB;
+        speak(`Bip-bop! Bence bu ${nextGuessCat.label}! Doğru mu bildim?`);
+      }
+    }
+
+    // --- Ses Butonları ---
+    el.replayVoiceBtn.addEventListener("click", () => {
+      if (state.muted) {
+        state.muted = false;
+        el.muteToggleBtn.textContent = "🔔";
+      }
+      speak(state.lastSpoken || el.speechBubble.textContent);
+    });
+
+    el.muteToggleBtn.addEventListener("click", () => {
+      state.muted = !state.muted;
+      el.muteToggleBtn.textContent = state.muted ? "🔕" : "🔔";
+      if (state.muted && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      } else if (!state.muted) {
+        speak(el.speechBubble.textContent);
+      }
+    });
+
+    // Tarayıcı ses listesi yüklendiğinde hazır tut
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.onvoiceschanged = () => {};
+    }
+
+    // İlk yükleme
+    startLevel(0, false);
+  </script>
+</body>
+</html>
